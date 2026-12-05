@@ -1,0 +1,104 @@
+name: Mininet (dumbbell.py)
+
+# Roda experimentos curtos com o codigo inicial num Ubuntu real: atraso por fluxo (netem),
+# RED, perda aleatoria e um cenario da Parte 4. Os CSVs e graficos ficam nos artefatos.
+on:
+  push:
+    paths: ["ig_starter/**", "ci/**", ".github/workflows/mininet.yml"]
+  pull_request:
+    paths: ["ig_starter/**", "ci/**", ".github/workflows/mininet.yml"]
+  workflow_dispatch:
+
+jobs:
+  mininet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Mininet e dependencias
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends mininet openvswitch-switch \
+               openvswitch-testcontroller iperf iperf3 ethtool iputils-ping python3-pip
+          sudo python3 -m pip install -q --break-system-packages numpy pandas matplotlib
+          sudo systemctl start openvswitch-switch || sudo service openvswitch-switch start
+          for m in sch_netem sch_red tcp_scalable; do
+            sudo modprobe $m || { sudo apt-get install -y -q linux-modules-extra-$(uname -r) && sudo modprobe $m; }
+          done
+          uname -r
+          sysctl net.ipv4.tcp_available_congestion_control
+
+      - name: Compatibilidade com o bufferbloat.py original (Parte 2)
+        run: sudo python3 ci/compat_bufferbloat.py
+
+      - name: Calibrar netem (sem Mininet)
+        run: |
+          tc -V; cat /proc/net/psched
+          sudo ip netns add a; sudo ip netns add b
+          sudo ip link add va netns a type veth peer name vb netns b
+          sudo ip -n a addr add 10.9.0.1/24 dev va; sudo ip -n b addr add 10.9.0.2/24 dev vb
+          sudo ip -n a link set va up; sudo ip -n b link set vb up
+          for d in 0 10 20 50 100; do
+            if [ $d -gt 0 ]; then sudo ip netns exec b tc qdisc replace dev vb root netem delay ${d}ms limit 100000; fi
+            echo "netem ${d}ms -> $(sudo ip netns exec a ping -c 5 -i 0.2 -q 10.9.0.2 | tail -1)"
+          done
+          sudo ip netns exec b tc qdisc show dev vb
+          sudo ip netns del a; sudo ip netns del b
+
+      - name: RTTs por fluxo (netem) com drop-tail
+        working-directory: ig_starter
+        run: |
+          sudo python3 dumbbell.py --n 3 --cc reno --rtt-ms 20,40,60 --bw 10 --buffer 100 \
+               --duration 30 --qmon --ping --out dados/ci/rtt
+          python3 ../ci/check_run.py dados/ci/rtt --rtt-ms 20,40,60 --min-backoffs 3
+
+      - name: RED no gargalo
+        working-directory: ig_starter
+        run: |
+          sudo mn -c >/dev/null 2>&1 || true
+          sudo python3 dumbbell.py --n 3 --cc reno --rtt-ms 20,40,60 --bw 10 --buffer 100 \
+               --red --duration 30 --qmon --out dados/ci/red
+          python3 ../ci/check_run.py dados/ci/red --rtt-ms 20,40,60 --expect red --min-backoffs 3
+
+      - name: CoDel e fq_codel no gargalo
+        working-directory: ig_starter
+        run: |
+          for q in codel fq_codel; do
+            sudo mn -c >/dev/null 2>&1 || true
+            sudo python3 dumbbell.py --n 3 --cc reno --rtt-ms 20,40,60 --bw 10 --buffer 100 \
+                 --qdisc $q --duration 30 --qmon --out dados/ci/$q
+            python3 ../ci/check_run.py dados/ci/$q --rtt-ms 20,40,60 --expect $q --min-backoffs 3
+          done
+
+      - name: ECN com limiar unico (sincronizacao forcada)
+        working-directory: ig_starter
+        run: |
+          sudo mn -c >/dev/null 2>&1 || true
+          sudo python3 dumbbell.py --n 2 --cc reno --rtt-ms 40 --bw 10 --buffer 100 --red --ecn \
+               --red-min 0.3 --red-max 0.32 --red-prob 1 --stagger 10 --duration 40 --qmon --out dados/ci/ecn
+          python3 ../ci/check_run.py dados/ci/ecn --rtt-ms 40 --expect ecn --min-backoffs 3
+
+      - name: Perda aleatoria (Parte 5)
+        working-directory: ig_starter
+        run: |
+          sudo mn -c >/dev/null 2>&1 || true
+          sudo python3 dumbbell.py --n 1 --cc cubic --rtt-ms 100 --bw 50 --buffer 2000 \
+               --loss 0.1 --duration 30 --out dados/ci/loss
+          python3 ../ci/check_run.py dados/ci/loss --rtt-ms 100 --expect loss --min-backoffs 3
+
+      - name: Parte 4 (2 fluxos Reno escalonados)
+        working-directory: ig_starter
+        run: |
+          sudo mn -c >/dev/null 2>&1 || true
+          sudo python3 dumbbell.py --n 2 --cc reno --rtt-ms 40 --bw 10 --buffer 100 \
+               --stagger 10 --duration 60 --qmon --out dados/ci/p4
+          python3 ../ci/check_run.py dados/ci/p4 --rtt-ms 40 --min-backoffs 5
+          for d in rtt red codel fq_codel ecn loss p4; do python3 plot_cwnd.py dados/ci/$d -o dados/ci/$d/cwnd.png; done
+
+      - name: Guardar dados e graficos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dados-ci
+          path: ig_starter/dados/ci
