@@ -18,8 +18,10 @@ sudo modprobe tcp_scalable           # para a Parte 5
 |---|---|
 | `dumbbell.py` | topologia haltere com `n` emissores; RTT por fluxo; gargalo com taxa `C`, buffer `B`, RED ou perda aleatória; inicia os fluxos escalonados e os monitores; grava CSVs e `metadata.json` |
 | `cwnd_monitor.py` | amostra `ss -tin` dentro do host emissor (chamado pelo `dumbbell.py`) |
-| `ig_metrics.py` | injustiça `U`, ineficiência `I`, `D_IS`, leitura e alinhamento dos CSVs. **Dois TODOs fazem parte do trabalho**: `detect_backoffs` (Parte 4) e `sync_estimate` (bônus de sincronização) |
+| `ig_metrics.py` | injustiça `U`, ineficiência `I`, `D_IS`, leitura e alinhamento dos CSVs. `detect_backoffs` apoia a Parte 4; o TODO `sync_estimate` é do bônus de sincronização |
 | `plot_cwnd.py` | gráfico da cwnd por fluxo, mais a fila (`--qmon`) e o RTT do ping (`--ping`) quando houver |
+| `analisa_p4.py` | gráfico da decomposição e resumo de eventos/razões da Parte 4 a partir de três repetições |
+| `analisa_p5.py` | gráfico log-log da janela média por perda, ajuste de α, IC 95% e contagem de eventos |
 | `run_p4.sh` | varredura de exemplo da Parte 4, com repetições e retomada |
 | `simula_aimd.py` | verificação numérica da teoria (Seção 3 do enunciado): identidade pitagórica, contração por β², expoentes binomiais, interpolação por sincronização parcial; `--skip-interpolation` pula a parte mais lenta |
 | `simula_cubic.py` | expoente 4/3 do CUBIC sob perda periódica |
@@ -37,9 +39,16 @@ sudo python3 dumbbell.py --n 2 --cc reno --rtt-ms 40 --bw 10 --buffer 100 \
      --stagger 15 --duration 120 --qmon --out dados/p4/reno-n2-B100/rep1
 python3 plot_cwnd.py dados/p4/reno-n2-B100/rep1 -o p4-cwnd-reno-n2-B100.png
 
+# Parte 4: decomposição e estatísticas das três repetições
+python3 analisa_p4.py dados/p4/reno-n2-B100/rep1 dados/p4/reno-n2-B100/rep2 \
+     dados/p4/reno-n2-B100/rep3 -o p4-decomp-reno-n2-B100.png
+
 # Parte 5: um fluxo Reno com 0,05% de perda aleatória no gargalo (--loss é em PORCENTO)
 sudo python3 dumbbell.py --n 1 --cc reno --rtt-ms 100 --bw 50 --buffer 2000 \
      --loss 0.05 --duration 300 --out dados/p5/reno-p5e-4/rep1
+
+# Parte 5: analisar quatro pontos de perda com tres repeticoes cada
+python3 analisa_p5.py ../../resultados/p5 -o ../../resultados/p5/p5-scaling.png
 
 # Bônus de sincronização: três fluxos Reno com RTTs 20/40/60 ms, RED no gargalo
 sudo python3 dumbbell.py --n 3 --cc reno --rtt-ms 20,40,60 --bw 10 --buffer 100 \
@@ -78,3 +87,9 @@ Cada rodada grava, em `--out`:
   rodadas é real, por isso as repetições.
 * A cwnd é inteira: para `n=2`, a injustiça `U` tem um piso de ruído da ordem de
   `1/(2w)^2`. Não interprete razões de ciclo abaixo disso.
+
+## Testes
+
+```bash
+python3 -m unittest discover -s tests -v
+```

@@ -118,7 +118,8 @@ def detect_backoffs(t, cwnd, ssthresh=None, drop_frac: float = 0.2,
     """Detecta reducoes de janela de UM fluxo.
 
     Parametros: t, cwnd (e opcionalmente ssthresh) de um fluxo, na ordem do CSV.
-    Regra sugerida: ha uma reducao na amostra k se ssthresh mudou, ou se
+    Regra sugerida: ha uma reducao na amostra k se ssthresh mudou (a primeira amostra
+    finita conta como mudanca, pois `ss` deixa o campo vazio antes de defini-lo), ou se
     cwnd[k] < (1 - drop_frac) cwnd[k-1]. Atencao: no Linux a cwnd cai aos poucos durante
     a recuperacao (PRR, RFC 6937), ao longo de ~1 RTT; amostrando a cada 10 ms, a queda
     entre duas amostras seguidas costuma ser pequena. A mudanca de ssthresh e o sinal
@@ -126,8 +127,31 @@ def detect_backoffs(t, cwnd, ssthresh=None, drop_frac: float = 0.2,
 
     Devolve (t_reducoes, t_timeouts), dois arrays de instantes em segundos.
     """
-    # TODO (Parte 4, pergunta 4.3)
-    raise NotImplementedError
+    t = np.asarray(t, dtype=float)
+    cwnd = np.asarray(cwnd, dtype=float)
+    if t.ndim != 1 or cwnd.ndim != 1 or t.shape != cwnd.shape:
+        raise ValueError("t e cwnd devem ser vetores unidimensionais do mesmo tamanho")
+    if not 0 <= drop_frac < 1:
+        raise ValueError("drop_frac deve estar entre 0 (inclusive) e 1 (exclusive)")
+
+    valid = np.isfinite(t) & np.isfinite(cwnd)
+    reductions = np.zeros(cwnd.size, dtype=bool)
+    if cwnd.size > 1:
+        valid_pairs = valid[1:] & valid[:-1] & (cwnd[:-1] > 0)
+        reductions[1:] = valid_pairs & (cwnd[1:] < (1.0 - drop_frac) * cwnd[:-1])
+
+    if ssthresh is not None:
+        ssthresh = np.asarray(ssthresh, dtype=float)
+        if ssthresh.ndim != 1 or ssthresh.shape != cwnd.shape:
+            raise ValueError("ssthresh deve ter o mesmo tamanho de t e cwnd")
+        if ssthresh.size > 1:
+            current_defined = np.isfinite(ssthresh[1:]) & valid[1:]
+            changed = ~np.isfinite(ssthresh[:-1]) | (ssthresh[1:] != ssthresh[:-1])
+            reductions[1:] |= current_defined & changed
+
+    reduction_times = t[reductions]
+    timeout_times = t[reductions & (cwnd <= timeout_cwnd)]
+    return reduction_times, timeout_times
 
 
 def sync_estimate(backoffs: list[tuple[float, str]], n: int, delta: float) -> tuple[float, float]:

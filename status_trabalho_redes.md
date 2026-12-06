@@ -1,21 +1,19 @@
 # Trabalho de Redes 2026/2: resumo de andamento
 
 **Tema:** Mininet, bufferbloat e geometria da informação do AIMD
-**Atualizado em:** 05/12/2026
-**Repositório:** <https://github.com/DaviMattos14/Trabalho_Redes_2026_2>
-
+**Atualizado em:** 06/12/2026
 ---
 
 ## 1. Onde estou (resumo)
 
 - [x] **Parte 1 - Configuração do ambiente:** concluída
-- [ ] **Parte 2 - Bufferbloat:** experimentos feitos e enviados ao GitHub; faltam as respostas escritas (2.1 a 2.4)
-- [ ] **Parte 3 - Aquecimento teórico e computacional:** não iniciada
-- [ ] **Parte 4 - Decomposição pitagórica:** não iniciada
-- [ ] **Parte 5 - Leis de escala janela × perda:** não iniciada
+- [x] **Parte 2 - Bufferbloat:** experimentos feitos; rascunho das respostas 2.1 a 2.4 em `resultados/p2/rascunho-respostas-parte2.md`
+- [x] **Parte 3 - Aquecimento teórico e computacional:** cálculos conferidos com `ig_metrics.py` e `simula_aimd.py`; respostas em rascunho
+- [x] **Parte 4 - Decomposição pitagórica:** três rodadas, gráficos, detector e estimativa inicial concluídos; interpretação ainda precisa ser revisada
+- [x] **Parte 5 - Leis de escala janela × perda:** 12 rodadas concluídas; análise e gráfico gerados
 - [ ] **Partes 6 e 7 - Bônus:** opcionais, não iniciadas
 
-Em relação ao cronograma sugerido no enunciado (Partes 1 e 2 até 02/12), estou um pouco atrasado: a Parte 2 ainda está sem as respostas.
+As Partes 2 a 5 já têm dados e respostas preliminares. A análise da Parte 4 indica muitas perdas não sincronizadas, o que limita a comparação direta com a previsão $\beta^2$. Na Parte 5, o ajuste estimou $\hat\alpha=1{,}907$ (IC 95%: 1,817–2,006), compatível com a previsão de Reno, $\alpha=2$.
 
 ---
 
@@ -56,7 +54,7 @@ sudo sysctl -w net.ipv4.tcp_no_metrics_save=1
 
 ### Organização do repositório
 
-- **Código base:** `trabalho-redes-ig/ig_starter/` (não alterar; nada gerado entra aí).
+- **Código base:** `trabalho-redes-ig/ig_starter/`; a alteração em `ig_metrics.py` implementa o TODO exigido na Parte 4, e `analisa_p4.py` gera a análise reprodutível.
 - **Tudo que é gerado** (dados e gráficos) fica em `resultados/`, na raiz.
 
 ### Parte 2 (experimentos)
@@ -92,6 +90,10 @@ Arquivos gerados e versionados:
 
 Pacotes descartados no gargalo com q=20 (do `metadata.json`): 223.
 
+Uma repetição adicional de q=20 e q=100 foi feita em 06/12/2026 e está em
+`resultados/p2/repeticao-20261206/`. As respostas preliminares, usando essa repetição,
+estão em `resultados/p2/rascunho-respostas-parte2.md`.
+
 **Leituras aproximadas feitas visualmente nos gráficos (a confirmar):**
 
 | | q=100 | q=20 |
@@ -122,33 +124,31 @@ Pacotes descartados no gargalo com q=20 (do `metadata.json`): 223.
 
 ### Parte 2 (2,5 pontos): respostas escritas
 
-- [ ] **2.1** Em que interface fica o buffer e em qual fica o atraso de propagação (material já coletado no `metadata.json` e no cabeçalho do `dumbbell.py`); resumir com minhas palavras por que o atraso fica no emissor.
-- [ ] **2.2** RTT médio e desvio para q=20 e q=100; relação entre RTT e ocupação da fila e conferência com os dados.
-- [ ] **2.3** Janela no pico e no vale; comparar o pico com BDP+q e a razão vale/pico com β = 1/2.
-- [ ] **2.4** Por que buffer grande aumenta o atraso sem aumentar a vazão; menor buffer que mantém o gargalo ocupado (regra B = RTT × C).
+- [x] **2.1–2.4** Respostas preliminares no rascunho; falta revisar e incorporar ao relatório final.
 
 **Pontos a discutir no relatório:**
 
 - RTT com q=100 acima de ~820 ms em alguns picos (até ~1000 ms, e um valor próximo de 1900 ms no início da rodada); causa ainda não investigada (ver `ping.txt`).
 - Pico da cwnd com q=100 um pouco abaixo de BDP+q; causa não investigada.
-- Conclusões só valem se a diferença for maior que a variação entre repetições; hoje há uma rodada por configuração.
+- Na repetição de 06/12, o RTT máximo de q=20 foi 266 ms, acima da estimativa de 180 ms; conferir em novas rodadas.
+- A repetição adicional reduz, mas não elimina, a limitação de poucas amostras por configuração.
 
 ### Parte 3 (1,0 ponto)
 
-- [ ] **3.1** Conferir à mão e com `ig_metrics.py` os exemplos x=(8,2) e x=(4,1) com c=10; mostrar que U(λx) = U(x).
-- [ ] **3.2** n=2, x=(1+u, 1−u): calcular U para u = 0,2; 0,1; 0,05 e comparar com u²; explicar por que a razão por ciclo é β² e não β.
+- [x] **3.1–3.2** Cálculos verificados numericamente e respostas preliminares adicionadas ao rascunho.
 
 ### Parte 4 (4,0 pontos)
 
-- [ ] Rodar n=2, Reno, C=10 Mb/s, RTT 40 ms, B=100, fluxos escalonados de 15 s, pelo menos 3 repetições (duração mínima: 120 s depois do início do último fluxo).
-- [ ] Gráficos `p4-cwnd-reno-n2-B100.png` e `p4-decomp-reno-n2-B100.png`.
-- [ ] Implementar `detect_backoffs` em `ig_metrics.py` (TODO do código base).
-- [ ] Estimar a razão U(m+1)/U(m) por ciclo e comparar com β² = 0,25, com IC de 95%.
+- [x] Três repetições de n=2 Reno, C=10 Mb/s, RTT 40 ms, B=100 e stagger de 15 s, em `resultados/p4/reno-n2-B100/`.
+- [x] Gráficos `p4-cwnd-reno-n2-B100.png` e `p4-decomp-reno-n2-B100.png` gerados em `resultados/p4/`.
+- [x] `detect_backoffs` implementado e testado em `ig_metrics.py`.
+- [x] Estimativa preliminar da razão por ciclo com IC 95% adicionada ao rascunho; maioria das perdas detectadas atingiu apenas um fluxo, então a comparação com β² exige discussão.
 
 ### Parte 5 (2,5 pontos)
 
-- [ ] Rodar n=1, RTT 100 ms, 50 Mb/s, buffer 2000, 200 s, com perda p = 2e-4, 1e-3, 5e-3 e 2e-2 (3 repetições cada; cerca de 40 min de máquina). Atenção: `--loss` é em porcento.
-- [ ] Gráfico `p5-scaling.png` (log-log, reta teórica e barras de erro) e estimativa do expoente α; comparar com a lei de Mathis.
+- [x] Rodar n=1, RTT 100 ms, 50 Mb/s, buffer 2000, 200 s, com perda p = 2e-4, 1e-3, 5e-3 e 2e-2 (3 repetições cada; cerca de 40 min de máquina). Atenção: `--loss` é em porcento.
+- [x] Gráfico `p5-scaling.png` (log-log, reta teórica e barras de erro) e estimativa do expoente α; comparar com a lei de Mathis.
+- [x] Respostas preliminares 5.1 e 5.2 no rascunho; a contagem de timeouts para p=0,02 e a diferença entre 200 s e 2×10⁵ RTTs estão discutidas.
 
 ### Partes 6 e 7
 
