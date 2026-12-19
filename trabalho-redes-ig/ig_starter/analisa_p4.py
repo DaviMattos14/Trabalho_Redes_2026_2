@@ -100,26 +100,53 @@ def plot_decomposition(run_dir: str, output: str) -> float:
     return identity_error
 
 
+def plot_window_detail(flows: dict, output: str) -> None:
+    """Amplia o trecho da primeira repetição discutido na questão 4.1."""
+    fig, ax = plt.subplots(figsize=(8, 2.8))
+    for index, df in enumerate(flows.values(), start=1):
+        section = df[df["t_s"].between(19, 32)]
+        ax.plot(section["t_s"], section["cwnd_pkts"], label=f"Fluxo {index}")
+        reductions, _ = detect_backoffs(df["t_s"], df["cwnd_pkts"], df["ssthresh_pkts"])
+        for time in reductions[(reductions >= 19) & (reductions <= 32)]:
+            row = df.loc[df["t_s"] == time, "cwnd_pkts"]
+            ax.scatter(time, row.iloc[0], color=ax.lines[-1].get_color(),
+                       edgecolor="white", s=38, zorder=3)
+    ax.set(xlabel="Tempo (s)", ylabel="Janela (pacotes)", xlim=(19, 32))
+    ax.grid(alpha=0.22)
+    ax.legend(ncol=2, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(output, dpi=200)
+    plt.close(fig)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dirs", nargs=3, help="diretorios rep1, rep2 e rep3")
     parser.add_argument("-o", "--output", required=True, help="arquivo PNG da decomposicao")
     parser.add_argument("--noise-multiplier", type=float, default=10.0,
                         help="fator acima do piso (2*w_bar)^-2 para filtrar U no ruido")
+    parser.add_argument("--group-ms", type=float, help="intervalo de agrupamento em ms")
+    parser.add_argument("--after-ms", type=float, help="espera apos o ultimo sinal em ms")
+    parser.add_argument("--detail", help="salvar ampliação da primeira repetição (19 a 32 s)")
     args = parser.parse_args()
 
     first_flows, first_meta = load_run(args.run_dirs[0])
     rtt_s = max(first_meta["rtt_prop_ms_por_fluxo"]) / 1000.0
     interval_s = first_meta["args"]["interval"]
-    delta = rtt_s + interval_s
+    delta = rtt_s + interval_s if args.group_ms is None else args.group_ms / 1000
+    delay = rtt_s if args.after_ms is None else args.after_ms / 1000
+    if not all(math.isfinite(value) and value >= 0 for value in (delta, delay)):
+        parser.error("os intervalos devem ser finitos e nao negativos")
     error = plot_decomposition(args.run_dirs[0], args.output)
+    if args.detail:
+        plot_window_detail(first_flows, args.detail)
     print(f"grafico gravado em {args.output}; erro maximo |D-U-I|={error:.3e}")
-    print(f"agrupamento de perdas: delta={delta:.3f}s; pos-perda: um RTT ({rtt_s:.3f}s)")
+    print(f"agrupamento de perdas: delta={delta:.3f}s; pos-perda: {delay:.3f}s")
 
     run_log_means = []
     run_arithmetic_means = []
     for index, run_dir in enumerate(args.run_dirs, start=1):
-        events, cutoff, mean_sum = loss_events(run_dir, delta, rtt_s)
+        events, cutoff, mean_sum = loss_events(run_dir, delta, delay)
         synchronized = sum(event["affected"] == len(first_flows) for event in events)
         single = sum(event["affected"] == 1 for event in events)
         ratios = []
