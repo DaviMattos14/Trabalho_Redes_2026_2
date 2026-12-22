@@ -119,20 +119,24 @@ de 6 de dezembro. Calculamos o RTT com todas as respostas do ping e a fila
 média entre 10 e 190 s, excluindo as transições de início e fim.
 
 \begin{table}[!ht]
-\caption{Resultados da repetição da Parte 2. O pico e o vale da janela são
-estimativas visuais das medianas locais após os primeiros 20 s.}
+\caption{Resultados das duas rodadas da Parte 2 (05/12 e 06/12). O pico e
+o vale da janela são estimativas visuais das medianas locais após os
+primeiros 20 s, medidas na repetição de 06/12.}
 \label{tab:p2}
 \centering
-\begin{tabular}{lrr}
+\begin{tabular}{lrrrr}
 \toprule
-Métrica & $B=20$ & $B=100$\\
+ & \multicolumn{2}{c}{$B=20$} & \multicolumn{2}{c}{$B=100$}\\
+Métrica & 05/12 & 06/12 & 05/12 & 06/12\\
 \midrule
-RTT médio $\pm$ desvio padrão (ms) & $133,3\pm28,7$ & $593,2\pm128,4$\\
-Fila média (pacotes) & 14,60 & 76,33\\
-Pico/vale aproximado da cwnd (pacotes) & 22/11 & 96/48\\
-Referência BDP $+B$ (pacotes) & 22,5 & 102,5\\
-Vazão recebida (Mb/s) & 1,415 & 1,416\\
-Descartes no gargalo & 232 & 122\\
+RTT médio (ms) & 135,4 & 133,3 & 607,5 & 593,2\\
+Desvio padrão do RTT (ms) & 33,3 & 28,7 & 133,9 & 128,4\\
+RTT máximo (ms) & 350 & 266 & 1880 & 803\\
+Fila média (pacotes) & 14,6 & 14,60 & 76,7 & 76,33\\
+Pico/vale aproximado da cwnd (pacotes) & & 22/11 & & 96/48\\
+Referência BDP $+B$ (pacotes) & \multicolumn{2}{c}{22,5} & \multicolumn{2}{c}{102,5}\\
+Vazão recebida (Mb/s) & 1,388 & 1,415 & 1,387 & 1,416\\
+Descartes no gargalo & 223 & 232 & 124 & 122\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -174,9 +178,12 @@ Sem registros de escalonamento nesse intervalo, a causa permanece aberta.
 Na rodada anterior, também com 20 pacotes, o RTT médio foi 135,4 ms e o
 máximo chegou a 350 ms. Com 100 pacotes, as duas médias foram 607,5 e
 593,2 ms. A primeira rodada teve um pico de 1880 ms no primeiro ping,
-enquanto na repetição o máximo foi 803 ms. Os extremos variaram entre as
-rodadas, mas a diferença entre as médias dos dois buffers superou 450 ms
-em ambas.
+enquanto na repetição o máximo foi 803 ms. Esse pico corresponde ao
+\texttt{icmp\_seq=1}, e a resposta seguinte voltou em 20,9 ms, com a fila
+ainda vazia. Por isso o atribuímos à inicialização da rodada (resolução
+ARP e aprendizado do switch), e não à fila do gargalo. Os extremos
+variaram entre as rodadas, mas a diferença entre as médias dos dois
+buffers superou 450 ms em ambas.
 
 \questao{2.3}{Picos e vales da janela}
 
@@ -184,8 +191,14 @@ O produto banda--atraso (BDP) é $1{,}5\times10^6\times0{,}020=30\,000$
 bits, ou 2,5 pacotes de 1500 bytes. Com $B=20$, o pico típico foi 22,
 meio pacote abaixo dos 22,5 previstos por $\mathrm{BDP}+B$. Com $B=100$, o pico foi 96, cerca de 6,5 pacotes abaixo de 102,5. O modelo usa
 pacotes de tamanho fixo e supõe que a janela coincide com o volume em
-trânsito quando a fila enche. Os dados permitem quantificar a diferença,
-mas não atribuí-la a uma causa única. As razões vale/pico foram
+trânsito quando a fila enche. Com $B=100$, parte da diferença vem dos
+próprios pings: o limite da \texttt{pfifo} conta pacotes, e não bytes, e
+com a fila cheia o RTT passa de 800 ms, de modo que vários pings esperam
+na fila ao mesmo tempo. No instante de fila máxima da repetição, o
+\texttt{queue.csv} registra 100 pacotes e 145\,736 bytes. Com quadros TCP
+de 1514 bytes e pings de 98 bytes, isso corresponde a 96 pacotes TCP e
+4 pings, e 96 é justamente o pico da janela. Com $B=20$, a mesma conta
+dá 20 pacotes TCP e nenhum ping. As razões vale/pico foram
 $11/22=48/96=0{,}5$, compatíveis com a redução multiplicativa do Reno.
 Na Figura~\ref{fig:p2}, a fila e o RTT recuam após as quedas da janela.
 O Reno reage ao sinal de perda, enquanto o aumento do RTT reflete o tempo
@@ -375,7 +388,10 @@ Em 123 dos 134 eventos, apenas um fluxo reagiu. A injustiça diminuiu em
 39 desses eventos, aumentou em 82 e ficou estável em dois, dentro do
 piso de medição definido abaixo. Nos 11 eventos com reação de ambos,
 diminuiu em três e aumentou em oito. Nenhum dos 11 preservou a injustiça
-dentro da tolerância. A invariância demonstrada em 3.1 exige que ambos
+dentro da tolerância. Com esse agrupamento, o número médio de fluxos
+atingidos por evento é $\bar m=145/134=1{,}08$, o que corresponde a uma
+fração de perdas sincronizadas de apenas $\hat s=(\bar m-1)/(n-1)\approx0{,}08$.
+A invariância demonstrada em 3.1 exige que ambos
 reduzam suas janelas na mesma proporção. Agrupar dois sinais próximos
 não garante que as reduções já tenham terminado na leitura posterior.
 
@@ -476,6 +492,13 @@ estimativas de Mathis, $\bar{w}\approx1{,}22/\sqrt{p}$: aproximadamente 86,3,
 
 Após os 20 s iniciais, o detector registrou 123, 382, 822 e 1328 reduções
 nas três rodadas somadas por ponto, em ordem crescente de perda.
+Essas contagens tendem a superestimar o número de perdas: além das
+mudanças de \texttt{ssthresh}, o detector conta quedas bruscas da janela
+e também os casos em que o \texttt{ssthresh} sobe, que parecem ser o
+kernel desfazendo uma redução considerada espúria. Com
+$p=2\times10^{-4}$ e cerca de 930 pacotes por segundo, esperaríamos
+aproximadamente 34 perdas em 180 s por rodada, contra 41 reduções
+detectadas.
 No primeiro ponto, a janela média variou de 84,88 a 101,78 pacotes
 entre rodadas. No último, variou de 7,94 a 8,58. Aumentar a duração
 permite observar mais ciclos, sobretudo quando as perdas são raras.
