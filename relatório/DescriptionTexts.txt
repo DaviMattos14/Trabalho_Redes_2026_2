@@ -1,3 +1,4 @@
 1 (Fig. 1) - Gráficos da janela de congestionamento, fila e RTT para buffers de 20 e 100 pacotes, respectivamente.
 2 (Fig. 2) - À esquerda, janelas de congestionamento dos dois fluxos Reno; à direita, injustiça, ineficiência e distância de Itakura--Saito ao longo do tempo.
-3 (Fig. 3) - Gráfico log-log da janela média em função da probabilidade de perda, com desvios padrão, ajuste experimental e curva teórica de Mathis.
+3 (Fig. 3) - Ampliação da primeira repetição. As curvas mostram as janelas dos dois fluxos de 19 a 32 s. Os pontos indicam sinais de redução.
+4 (Fig. 4) - Gráfico log-log da janela média em função da probabilidade de perda, com desvios padrão, ajuste experimental e curva teórica de Mathis.

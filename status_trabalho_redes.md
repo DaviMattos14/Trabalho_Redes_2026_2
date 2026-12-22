@@ -1,23 +1,21 @@
 # Trabalho de Redes 2026/2: resumo de andamento
 
 **Tema:** Mininet, bufferbloat e geometria da informação do AIMD
-**Atualizado em:** 06/12/2026
+**Atualizado em 19/12/2026**
 ---
 
-## 1. Onde estou (resumo)
+## 1. Andamento
 
-- [x] **Parte 1 - Configuração do ambiente:** concluída
-- [x] **Parte 2 - Bufferbloat:** experimentos feitos; rascunho das respostas 2.1 a 2.4 em `resultados/p2/rascunho-respostas-parte2.md`
-- [x] **Parte 3 - Aquecimento teórico e computacional:** cálculos conferidos com `ig_metrics.py` e `simula_aimd.py`; respostas em rascunho
-- [x] **Parte 4 - Decomposição pitagórica:** três rodadas, gráficos, detector e estimativa inicial concluídos; interpretação ainda precisa ser revisada
-- [x] **Parte 5 - Leis de escala janela × perda:** 12 rodadas concluídas; análise e gráfico gerados
-- [ ] **Partes 6 e 7 - Bônus:** opcionais, não iniciadas
+O [relatório](relatório/relatorio.pdf) identifica os cinco integrantes e seus DREs e reúne as respostas 2.1 a 5.2. O [pacote de fontes](relatório/relatorio-fonte.zip) contém o LaTeX, a classe e as seis imagens usadas no PDF.
 
-As Partes 2 a 5 já têm dados e respostas preliminares. A análise da Parte 4 indica muitas perdas não sincronizadas, o que limita a comparação direta com a previsão $\beta^2$. Na Parte 5, o ajuste estimou $\hat\alpha=1{,}907$ (IC 95%: 1,817–2,006), compatível com a previsão de Reno, $\alpha=2$.
+- **Parte 2.** As duas rodadas de 200 s por configuração mostram o mesmo efeito. Na repetição de 06/12, o RTT médio passou de 133,3 a 593,2 ms, com vazão praticamente constante. O teste de 19/12 comparou filas menores.
+- **Parte 3.** A questão 3.1 demonstra a invariância por escala. A questão 3.2 relaciona o desvio quadrático à previsão de 0,25 por ciclo.
+- **Parte 4.** A análise principal e a de sensibilidade usam as mesmas três repetições. A estimativa depende do agrupamento e a comparação com o modelo sincronizado segue inconclusiva.
+- **Parte 5.** As 12 rodadas produziram um expoente de 1,907, com intervalo de 95% de 1,817 a 2,006. O relatório detalha as contagens e a precisão por nível de perda.
+- **Apresentação.** O PDF está em `apresentacao/`. O grupo informou que não houve observações dos professores.
+- **Partes 6 e 7.** Bônus opcionais sem resultados registrados.
 
----
-
-## 2. Ambiente usado (para a seção de reprodutibilidade do relatório)
+## 2. Ambiente das rodadas originais
 
 - **Máquina física:** Windows 10, AMD Ryzen 7 5700G (8 núcleos, 16 threads), 16 GB de RAM
 - **Virtualização:** VirtualBox 7.2.22, VM com 4 CPUs, 4096 MB de RAM e 40 GB de disco
@@ -25,7 +23,7 @@ As Partes 2 a 5 já têm dados e respostas preliminares. A análise da Parte 4 i
 - **Ferramentas:** Mininet 2.3.0, iperf3 3.16, Python 3.12.3
 - **Acesso à VM:** SSH pelo Windows (redirecionamento de porta 2222 → 22 no VirtualBox); o git leva os arquivos entre a VM e o Windows
 
-> **Observação:** a versão do kernel (7.0) é mais nova que a do lançamento original do Ubuntu 24.04. Isso deve ser declarado no relatório.
+O relatório identifica separadamente o kernel das rodadas originais e o do teste complementar.
 
 ### Configuração do kernel a repetir sempre que a VM for religada
 
@@ -120,48 +118,49 @@ estão em `resultados/p2/rascunho-respostas-parte2.md`.
 
 ---
 
-## 5. O que falta fazer
+## 5. Verificações de 19/12
 
-### Parte 2 (2,5 pontos): respostas escritas
+### Fila e pico de RTT
 
-- [x] **2.1–2.4** Respostas preliminares no rascunho; falta revisar e incorporar ao relatório final.
+Na repetição de 06/12 com fila de 20 pacotes, 22 de 1969 respostas passaram de 180 ms. Os pings 670 e 671 registraram 266 e 257 ms. O pico coincidiu com lacunas de 123,1 ms na fila e 129,8 ms na janela TCP. Os registros permitem localizar a anomalia, mas não identificar sua causa.
 
-**Pontos a discutir no relatório:**
+### Teste complementar da questão 2.4
 
-- RTT com q=100 acima de ~820 ms em alguns picos (até ~1000 ms, e um valor próximo de 1900 ms no início da rodada); causa ainda não investigada (ver `ping.txt`).
-- Pico da cwnd com q=100 um pouco abaixo de BDP+q; causa não investigada.
-- Na repetição de 06/12, o RTT máximo de q=20 foi 266 ms, acima da estimativa de 180 ms; conferir em novas rodadas.
-- A repetição adicional reduz, mas não elimina, a limitação de poucas amostras por configuração.
+Os 24 arquivos de `resultados/p2/complemento-20261219/` vieram de uma VM temporária QEMU com aceleração WHPX, Ubuntu 24.04.5, kernel 6.8.0-155-generic, 4 vCPUs e 3 GiB de RAM. Cada diretório contém os cinco registros habituais e `cpu.txt`, gerado com `vmstat -w 1`. A primeira linha de valores do vmstat resume o período desde o boot e foi excluída da avaliação por segundo.
 
-### Parte 3 (1,0 ponto)
+A VM recebeu cópias de `dumbbell.py` e `cwnd_monitor.py` da revisão `726ecca9f6e2fed05a2e73f9474ab5b7e662feea`. Os hashes SHA-256 dos dois arquivos foram conferidos com os originais. Como a pasta na VM estava fora do Git, os metadados registram a revisão como desconhecida. A saída `complemento/` da VM foi copiada para a pasta datada acima.
 
-- [x] **3.1–3.2** Cálculos verificados numericamente e respostas preliminares adicionadas ao rascunho.
+Para repetir a partir de `ig_starter/`, use uma pasta nova de saída e mantenha a ordem das rodadas.
 
-### Parte 4 (4,0 pontos)
+```bash
+sudo modprobe sch_netem
+sudo sysctl -w net.ipv4.tcp_no_metrics_save=1
+saida=$(mktemp -d)
+for q in 3 2 20 1; do
+  pasta="$saida/q$q"
+  mkdir -p "$pasta"
+  vmstat -w 1 > "$pasta/cpu.txt" &
+  monitor=$!
+  sudo python3 dumbbell.py --n 1 --cc reno --rtt-ms 20 --bw 1.5 --buffer "$q" --duration 60 --qmon --ping --out "$pasta"
+  kill "$monitor"
+done
+```
 
-- [x] Três repetições de n=2 Reno, C=10 Mb/s, RTT 40 ms, B=100 e stagger de 15 s, em `resultados/p4/reno-n2-B100/`.
-- [x] Gráficos `p4-cwnd-reno-n2-B100.png` e `p4-decomp-reno-n2-B100.png` gerados em `resultados/p4/`.
-- [x] `detect_backoffs` implementado e testado em `ig_metrics.py`.
-- [x] Estimativa preliminar da razão por ciclo com IC 95% adicionada ao rascunho; maioria das perdas detectadas atingiu apenas um fluxo, então a comparação com β² exige discussão.
+Uma rodada por limite indicou vazões de 1,275, 1,380, 1,415 e 1,412 Mb/s para 1, 2, 3 e 20 pacotes, respectivamente. Três pacotes atingiram vazão próxima à referência de 20, sem comprovar ocupação contínua.
 
-### Parte 5 (2,5 pontos)
+### Reanálise da Parte 4
 
-- [x] Rodar n=1, RTT 100 ms, 50 Mb/s, buffer 2000, 200 s, com perda p = 2e-4, 1e-3, 5e-3 e 2e-2 (3 repetições cada; cerca de 40 min de máquina). Atenção: `--loss` é em porcento.
-- [x] Gráfico `p5-scaling.png` (log-log, reta teórica e barras de erro) e estimativa do expoente α; comparar com a lei de Mathis.
-- [x] Respostas preliminares 5.1 e 5.2 no rascunho; a contagem de timeouts para p=0,02 e a diferença entre 200 s e 2×10⁵ RTTs estão discutidas.
+O comando do README para `analisa_p4.py` mantém o agrupamento de 50 ms e a leitura posterior de 40 ms. Acrescente `--detail resultados/p4/p4-detalhe.png` na raiz para gerar o trecho anotado da primeira rodada. Acrescente `--group-ms 160 --after-ms 160` para repetir a análise exploratória.
 
-### Partes 6 e 7
+| Agrupamento | Eventos com dois fluxos | Ciclos válidos | Razão geométrica | IC de 95% |
+|---|---:|---:|---:|---:|
+| 50 ms | 11 de 134 | 100 | 0,893 | 0,588 a 1,357 |
+| 160 ms | 50 de 91 | 64 | 0,577 | 0,184 a 1,814 |
 
-Bônus de até 2,0 pontos no total (opcionais).
+## 6. Entrega
 
-### Entrega e organização
-
-- [ ] `README.md` no repositório explicando como reproduzir cada gráfico, e licenças para código e dados.
-- [ ] Link do repositório na primeira página do relatório (e testá-lo).
-- [ ] Relatório em PDF, com as respostas numeradas (2.1, 3.2, 5.1...).
-- [ ] Gráficos também enviados como arquivos separados no Google Classroom; código em um ZIP.
-- [ ] Slides da apresentação preliminar (16 ou 18/12).
-- [ ] Declaração de contribuição de cada membro do grupo.
-- [ ] Declarar no relatório o uso de ferramentas de IA (obrigatório).
-
----
+- [x] README, licenças do código e dos dados, link do repositório, apresentação e gráficos.
+- [x] Respostas numeradas, identificação dos autores e declaração de uso de IA.
+- [ ] Preencher as contribuições individuais na seção 8 e recompilar o PDF e o pacote de fontes.
+- [ ] Completar os comandos de reprodução exigidos na seção 11 do enunciado (run_p2.sh, run_p5.sh, plot_all.sh e ajuste da varredura de run_p4.sh).
+- [ ] Montar o ZIP do código e conferir o envio do PDF, dos gráficos avulsos e do ZIP no Classroom até 23/12.
