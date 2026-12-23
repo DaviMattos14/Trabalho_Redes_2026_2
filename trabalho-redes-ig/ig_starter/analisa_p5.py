@@ -8,6 +8,7 @@ import glob
 import json
 import math
 import os
+import re
 
 import matplotlib
 matplotlib.use("Agg")
@@ -18,6 +19,20 @@ import pandas as pd
 from ig_metrics import detect_backoffs
 
 T_CRIT_95_DF10 = 2.228138852
+
+
+def contadores(run_dir, meta):
+    """Separa o contador acumulado da fila e as retransmissões por intervalo."""
+    # HTB e netem contam o mesmo descarte. Leia apenas a fila filha.
+    _, _, fila = meta["qdisc_gargalo"].partition("qdisc netem ")
+    contador = re.search(r"dropped (\d+)", fila)
+    if not contador:
+        raise ValueError(f"contador de descartes ausente em {run_dir}")
+    with open(os.path.join(run_dir, "iperf_flow1.json")) as arquivo:
+        intervalos = json.load(arquivo)["intervals"]
+    # iperf3 usa intervalos nominais de 1 s. Há pequenos desvios no relógio.
+    retrans = [item["sum"]["retransmits"] for item in intervalos]
+    return int(contador[1]), sum(retrans[:20]), sum(retrans[20:])
 
 
 def main() -> None:
@@ -37,7 +52,10 @@ def main() -> None:
         if steady.empty:
             raise RuntimeError(f"sem amostras apos 20 s em {run_dir}")
         backoffs, timeouts = detect_backoffs(df["t_s"], df["cwnd_pkts"], df["ssthresh_pkts"])
+        drops, inicio, resto = contadores(run_dir, meta)
         observations.append({
+            "drops": drops, "inicio": inicio, "resto": resto,
+            "aumentos": int(((df["ssthresh_pkts"].diff() > 0) & (df["t_s"] >= 20)).sum()),
             "p": probability,
             "wbar": float(steady["cwnd_pkts"].mean()),
             "events": int(np.count_nonzero(backoffs >= 20.0)),
@@ -75,20 +93,20 @@ def main() -> None:
     alpha = -1.0 / slope
     alpha_ci = (-1.0 / slope_ci[0], -1.0 / slope_ci[1])
 
-    fig, ax = plt.subplots(figsize=(7, 5))
+    fig, ax = plt.subplots(figsize=(6.2, 4.0))
     ax.errorbar(p, means, yerr=stds, fmt="o", capsize=4, label="Linux Reno (média ± desvio padrão)")
     p_line = np.logspace(np.log10(p.min()), np.log10(p.max()), 200)
     ax.plot(p_line, 1.22 / np.sqrt(p_line), "--", label=r"Mathis: $1.22/\sqrt{p}$")
     ax.plot(p_line, np.exp(intercept) * p_line**slope, "-", label=fr"ajuste: $\hat{{\alpha}}={alpha:.2f}$")
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlabel("probabilidade de perda por pacote p")
-    ax.set_ylabel("janela média (pacotes)")
+    ax.set_xlabel("Probabilidade de perda por pacote p")
+    ax.set_ylabel("Janela média (pacotes)")
     ax.grid(which="both", alpha=0.3)
     ax.legend()
     fig.tight_layout()
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
-    fig.savefig(args.output, dpi=150)
+    fig.savefig(args.output, dpi=220)
     plt.close(fig)
 
     print(f"grafico gravado em {args.output}")
@@ -98,6 +116,14 @@ def main() -> None:
         events = [item["events"] for item in runs]
         events_total = [item["events_total"] for item in runs]
         timeouts = [item["timeouts"] for item in runs]
+        print(
+            f"p={probability:.4g} | somas nas três rodadas: "
+            f"descartes netem (200 s)={sum(r['drops'] for r in runs)}, "
+            f"retransmissões nos 20 primeiros intervalos={sum(r['inicio'] for r in runs)}, "
+            f"nos demais={sum(r['resto'] for r in runs)}, "
+            f"sinais após 20 s={sum(events)}, "
+            f"dos quais ssthresh subiu em {sum(r['aumentos'] for r in runs)}"
+        )
         print(
             f"p={probability:.4g}: cwnd media={np.mean(windows):.3f} "
             f"+/- {np.std(windows, ddof=1):.3f}; "

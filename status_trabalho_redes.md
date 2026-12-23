@@ -1,16 +1,16 @@
 # Trabalho de Redes 2026/2: resumo de andamento
 
 **Tema:** Mininet, bufferbloat e geometria da informação do AIMD
-**Atualizado em 19/12/2026**
+**Atualizado em 22/12/2026**
 ---
 
 ## 1. Andamento
 
 O [relatório](relatório/relatorio.pdf) identifica os cinco integrantes e seus DREs e reúne as respostas 2.1 a 5.2. O [pacote de fontes](relatório/relatorio-fonte.zip) contém o LaTeX, a classe e as seis imagens usadas no PDF.
 
-- **Parte 2.** As duas rodadas de 200 s por configuração mostram o mesmo efeito. Na repetição de 06/12, o RTT médio passou de 133,3 a 593,2 ms, com vazão praticamente constante. O teste de 19/12 comparou filas menores.
+- **Parte 2.** As duas rodadas de 200 s por configuração mostram o mesmo efeito. Na repetição de 06/12, o RTT médio passou de 133,3 a 593,2 ms, com vazão praticamente constante. Os testes de 19/12 e 22/12 comparam quatro limites de fila.
 - **Parte 3.** A questão 3.1 demonstra a invariância por escala. A questão 3.2 relaciona o desvio quadrático à previsão de 0,25 por ciclo.
-- **Parte 4.** A análise principal e a de sensibilidade usam as mesmas três repetições. A estimativa depende do agrupamento e a comparação com o modelo sincronizado segue inconclusiva.
+- **Parte 4.** Repetimos a análise principal e a de sensibilidade em duas séries independentes, com três e cinco rodadas. A estimativa depende do agrupamento e a comparação com o modelo sincronizado segue inconclusiva.
 - **Parte 5.** As 12 rodadas produziram um expoente de 1,907, com intervalo de 95% de 1,817 a 2,006. O relatório detalha as contagens e a precisão por nível de perda.
 - **Apresentação.** O PDF está em `apresentacao/`. O grupo informou que não houve observações dos professores.
 - **Partes 6 e 7.** Bônus opcionais sem resultados registrados.
@@ -157,10 +157,50 @@ O comando do README para `analisa_p4.py` mantém o agrupamento de 50 ms e a leit
 | 50 ms | 11 de 134 | 100 | 0,893 | 0,588 a 1,357 |
 | 160 ms | 50 de 91 | 64 | 0,577 | 0,184 a 1,814 |
 
-## 6. Entrega
+## 6. Revisão e coletas de 22/12
 
-- [x] README, licenças do código e dos dados, link do repositório, apresentação e gráficos.
-- [x] Respostas numeradas, identificação dos autores e declaração de uso de IA.
-- [ ] Preencher as contribuições individuais na seção 8 e recompilar o PDF e o pacote de fontes.
-- [ ] Completar os comandos de reprodução exigidos na seção 11 do enunciado (run_p2.sh, run_p5.sh, plot_all.sh e ajuste da varredura de run_p4.sh).
-- [ ] Montar o ZIP do código e conferir o envio do PDF, dos gráficos avulsos e do ZIP no Classroom até 23/12.
+### Ambiente e rastreabilidade
+
+Repetimos o teste de 60 s por limite de fila e executamos mais cinco rodadas da Parte 4 com as mesmas configurações de rede da série original. A nova VM QEMU usou aceleração WHPX, quatro CPUs virtuais, 3 GiB de RAM, Ubuntu 24.04.5 e kernel 6.8.0-155-generic. As pastas seguem a data de Brasília. Os novos metadados registram o relógio da VM em UTC.
+
+Para as duas séries curtas e as cinco rodadas da Parte 4, a VM recebeu os arquivos de coleta da revisão `7557af0`. O procedimento de exportação registrou a revisão e a repetição no `metadata.json`, pois o diretório na VM não tinha o histórico Git. Os arquivos de fila, janela, RTT, vazão e CPU foram preservados.
+
+### Questões 2.2 a 2.4
+
+- A primeira resposta de 1880 ms de 05/12 coincidiu com uma lacuna na coleta da fila. A configuração usa ARP estático e dez pings prévios. A causa do pico segue em aberto.
+- Nas amostras de fila cheia de 06/12 após 20 s, os volumes de bytes mais frequentes foram 27.448 e 140.072. O script `analisa_p2.py` cruza esses registros com a janela mais próxima, com tolerância de 10 ms.
+- O registro de tempo em `resultados/p2/complemento-20261222/rep1/q3` recuou de 28,2427 s para 25,7658 s na fila. A mesma anomalia apareceu em `flow1.csv`. Essa tentativa foi preservada e excluída da comparação. A medição de substituição ficou em `substituicao/q3` no mesmo diretório datado. Usamos o script da entrega, com a repetição identificada diretamente pelo programa e a saída de ping gravada pelo próprio processo. A cópia da VM estava fora do Git.
+- O critério de comparação é uma diferença de vazão média inferior a 1% em relação ao limite de 20 pacotes. Isso não comprova que o enlace esteve ocupado a cada instante.
+
+| Fila | Vazão média em Mb/s | RTT médio em ms |
+|---|---:|---:|
+| 1 | 1,2695 | 23,0 |
+| 2 | 1,3841 | 27,5 |
+| 3 | 1,4146 | 33,1 |
+| 20 | 1,4127 | 130,1 |
+
+### Parte 4
+
+A série de `resultados/p4/complemento-20261222/` é analisada separadamente. O ambiente mudou em relação às três rodadas de 06/12. A estimativa em cada ambiente dá o mesmo peso a cada rodada, usa a média dos logaritmos e calcula o IC de 95% com a distribuição t de Student. A unidade de repetição é a rodada, não cada ciclo.
+
+| Agrupamento | Eventos com dois fluxos | Ciclos válidos | Razão geométrica | IC de 95% |
+|---|---:|---:|---:|---:|
+| 50 ms | 13 de 136 | 87 | 0,705 | 0,535 a 0,928 |
+| 160 ms | 53 de 93 | 55 | 0,440 | 0,312 a 0,620 |
+
+A vazão agregada ficou entre 9,577 e 9,585 Mb/s e a ociosidade de CPU foi de pelo menos 70% nas amostras por segundo.
+
+### Parte 5
+
+A questão 5.2 separa os contadores finais do netem, as retransmissões do iperf3 e os sinais de mudança de janela. Na menor probabilidade, o iperf3 registrou 3257 retransmissões nos 20 primeiros intervalos das três rodadas e 96 nos demais. Os dados posteriores ao aquecimento produziram 123 sinais, incluindo 37 aumentos de limiar. As 12 rodadas originais permanecem no ajuste.
+
+### Testes de funcionamento
+
+Após a coleta, usamos duas execuções curtas para conferir a gravação dos arquivos pelo código atualizado. Na configuração da Parte 4 foram 7 s, incluindo 2 s de intervalo entre fluxos. Na da Parte 5 foram 6 s. Essas execuções serviram apenas para verificar os scripts e ficaram fora das séries experimentais. Na primeira, dividir os bytes por apenas 7 s deu 11,085 Mb/s para um enlace de 10 Mb/s. Essa estimativa ultrapassa a capacidade nominal e mostra a limitação de aplicar a duração programada a uma coleta tão curta. Para as análises usamos as rodadas completas de 135 e 200 s.
+
+## 7. Entrega
+
+- [x] README, licenças, autores, DREs, contribuições e declaração de uso de IA.
+- [x] Comandos de reprodução na raiz do projeto e monitoramento de CPU nas novas coletas.
+- [x] Relatório em PDF, fontes em ZIP, gráficos avulsos e código com dados em ZIP.
+- [ ] Enviar o PDF, o ZIP do código e as imagens separadas ao Classroom e informar o link do repositório até 23/12.

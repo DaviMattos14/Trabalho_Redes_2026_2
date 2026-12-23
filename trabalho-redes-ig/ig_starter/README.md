@@ -20,9 +20,9 @@ sudo modprobe tcp_scalable           # para a Parte 5
 | `cwnd_monitor.py` | amostra `ss -tin` dentro do host emissor (chamado pelo `dumbbell.py`) |
 | `ig_metrics.py` | injustiça `U`, ineficiência `I`, `D_IS`, leitura e alinhamento dos CSVs. `detect_backoffs` apoia a Parte 4; o TODO `sync_estimate` é do bônus de sincronização |
 | `plot_cwnd.py` | gráfico da cwnd por fluxo, mais a fila (`--qmon`) e o RTT do ping (`--ping`) quando houver |
-| `analisa_p4.py` | gráfico da decomposição e resumo de eventos/razões da Parte 4 a partir de três repetições |
+| `analisa_p4.py` | gráfico da decomposição e resumo de eventos/razões da Parte 4 a partir de três a cinco repetições |
 | `analisa_p5.py` | gráfico log-log da janela média por perda, ajuste de α, IC 95% e contagem de eventos |
-| `run_p4.sh` | varredura de exemplo da Parte 4, com repetições e retomada |
+| `run_p4.sh` | exemplo original de varredura. Para o experimento do grupo execute o script da raiz |
 | `simula_aimd.py` | verificação numérica da teoria (Seção 3 do enunciado): identidade pitagórica, contração por β², expoentes binomiais, interpolação por sincronização parcial; `--skip-interpolation` pula a parte mais lenta |
 | `simula_cubic.py` | expoente 4/3 do CUBIC sob perda periódica |
 

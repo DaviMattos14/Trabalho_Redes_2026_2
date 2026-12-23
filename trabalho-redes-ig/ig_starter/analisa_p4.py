@@ -15,7 +15,8 @@ import numpy as np
 from ig_metrics import aligned, decompose_series, detect_backoffs, load_run, unfairness
 
 PACKET_BITS = 1500 * 8
-T_CRIT_95_DF2 = 4.3026527299
+# Quantis t(0,975) por número de rodadas independentes (n - 1 graus de liberdade).
+T_CRIT_95 = {3: 4.3026527299, 4: 3.1824463053, 5: 2.7764451052}
 
 
 def loss_events(run_dir: str, delta: float, rtt_s: float) -> tuple[list[dict], float, float]:
@@ -82,20 +83,19 @@ def plot_decomposition(run_dir: str, output: str) -> float:
     metrics = decompose_series(x[valid], np.ones(x.shape[1]), capacity)
     identity_error = float(np.nanmax(np.abs(metrics["D"] - metrics["U"] - metrics["I"])))
 
-    fig, ax = plt.subplots(figsize=(10, 5))
-    for key, label in (("U", "Injustica U"), ("I", "Ineficiencia I"), ("D", "Distancia D")):
+    fig, ax = plt.subplots(figsize=(8, 3.25))
+    for key, label in (("U", "Injustiça U"), ("I", "Ineficiência I"), ("D", "Distância D")):
         values = metrics[key].copy()
         values[values <= 0] = np.nan
         ax.plot(t[valid], values, lw=0.9, label=label)
     ax.set_yscale("log")
-    ax.set_xlabel("tempo (s)")
-    ax.set_ylabel("metrica (escala log)")
-    ax.set_title(f"Parte 4: decomposicao, c={capacity:.1f} pacotes")
+    ax.set_xlabel("Tempo (s)")
+    ax.set_ylabel("Métrica (escala log)")
     ax.grid(alpha=0.3)
-    ax.legend()
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.22), frameon=False)
     fig.tight_layout()
     os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
-    fig.savefig(output, dpi=150)
+    fig.savefig(output, dpi=220)
     plt.close(fig)
     return identity_error
 
@@ -121,8 +121,8 @@ def plot_window_detail(flows: dict, output: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_dirs", nargs=3, help="diretorios rep1, rep2 e rep3")
-    parser.add_argument("-o", "--output", required=True, help="arquivo PNG da decomposicao")
+    parser.add_argument("run_dirs", nargs="+", help="diretórios de 3 a 5 repetições da mesma configuração")
+    parser.add_argument("-o", "--output", help="arquivo PNG da decomposição")
     parser.add_argument("--noise-multiplier", type=float, default=10.0,
                         help="fator acima do piso (2*w_bar)^-2 para filtrar U no ruido")
     parser.add_argument("--group-ms", type=float, help="intervalo de agrupamento em ms")
@@ -130,6 +130,10 @@ def main() -> None:
     parser.add_argument("--detail", help="salvar ampliação da primeira repetição (19 a 32 s)")
     args = parser.parse_args()
 
+    n = len(args.run_dirs)
+    if n not in T_CRIT_95 or len(set(map(os.path.realpath, args.run_dirs))) != n:
+        parser.error("informe de 3 a 5 rodadas distintas")
+    t_crit = T_CRIT_95[n]
     first_flows, first_meta = load_run(args.run_dirs[0])
     rtt_s = max(first_meta["rtt_prop_ms_por_fluxo"]) / 1000.0
     interval_s = first_meta["args"]["interval"]
@@ -137,12 +141,14 @@ def main() -> None:
     delay = rtt_s if args.after_ms is None else args.after_ms / 1000
     if not all(math.isfinite(value) and value >= 0 for value in (delta, delay)):
         parser.error("os intervalos devem ser finitos e nao negativos")
-    error = plot_decomposition(args.run_dirs[0], args.output)
+    if args.output:
+        error = plot_decomposition(args.run_dirs[0], args.output)
+        print(f"grafico gravado em {args.output}; erro maximo |D-U-I|={error:.3e}")
     if args.detail:
         plot_window_detail(first_flows, args.detail)
-    print(f"grafico gravado em {args.output}; erro maximo |D-U-I|={error:.3e}")
     print(f"agrupamento de perdas: delta={delta:.3f}s; pos-perda: {delay:.3f}s")
 
+    total_events = total_sync = total_cycles = 0
     run_log_means = []
     run_arithmetic_means = []
     for index, run_dir in enumerate(args.run_dirs, start=1):
@@ -157,6 +163,9 @@ def main() -> None:
                 ratios.append(current["u_before"] / previous["u_before"])
         if not ratios:
             raise RuntimeError(f"nenhum ciclo limpo em {run_dir}")
+        total_events += len(events)
+        total_sync += synchronized
+        total_cycles += len(ratios)
         log_mean = float(np.mean(np.log(ratios)))
         run_log_means.append(log_mean)
         run_arithmetic_means.append(float(np.mean(ratios)))
@@ -171,7 +180,10 @@ def main() -> None:
                 if event["affected"] == affected_count and np.isfinite(event["u_after"])
             ]
             if subset:
-                decreased = sum(event["u_after"] < event["u_before"] for event in subset)
+                decreased = sum(
+                    event["u_after"] - event["u_before"] < -event["noise_floor"]
+                    for event in subset
+                )
                 unchanged = sum(
                     abs(event["u_after"] - event["u_before"]) <= event["noise_floor"]
                     for event in subset
@@ -185,17 +197,19 @@ def main() -> None:
             f"{run_arithmetic_means[-1]:.4g}; media geometrica={math.exp(log_mean):.4g}"
         )
 
+    print(f"{n} rodadas: ambos em {total_sync}/{total_events} eventos, "
+          f"{total_cycles} ciclos limpos")
     log_mean = float(np.mean(run_log_means))
-    log_se = float(np.std(run_log_means, ddof=1) / math.sqrt(3))
+    log_se = float(np.std(run_log_means, ddof=1) / math.sqrt(n))
     ci = np.exp([
-        log_mean - T_CRIT_95_DF2 * log_se,
-        log_mean + T_CRIT_95_DF2 * log_se,
+        log_mean - t_crit * log_se,
+        log_mean + t_crit * log_se,
     ])
     arithmetic_mean = float(np.mean(run_arithmetic_means))
-    arithmetic_se = float(np.std(run_arithmetic_means, ddof=1) / math.sqrt(3))
+    arithmetic_se = float(np.std(run_arithmetic_means, ddof=1) / math.sqrt(n))
     arithmetic_ci = (
-        arithmetic_mean - T_CRIT_95_DF2 * arithmetic_se,
-        arithmetic_mean + T_CRIT_95_DF2 * arithmetic_se,
+        arithmetic_mean - t_crit * arithmetic_se,
+        arithmetic_mean + t_crit * arithmetic_se,
     )
     print(
         "razao geometrica entre repeticoes="

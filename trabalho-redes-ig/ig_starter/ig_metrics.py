@@ -9,9 +9,9 @@ Notacao (Secao 3 do enunciado):
     I(x) = n (rho - log rho - 1), rho = AM(z) sum(mu) / c        (ineficiencia)
     D_IS(x || x*) = U(x) + I(x),  x* = c mu / sum(mu)            (decomposicao pitagorica)
 
-As funcoes marcadas com TODO fazem parte do trabalho:
+Funcoes relacionadas aos exercicios:
     detect_backoffs  -> Parte 4 (pergunta 4.3)
-    sync_estimate    -> Parte 6 (pergunta 6.1)
+    sync_estimate    -> exercicio opcional da Parte 6
 """
 
 from __future__ import annotations
@@ -79,7 +79,10 @@ def load_run(run_dir: str) -> tuple[dict[str, pd.DataFrame], dict]:
         df = pd.read_csv(path)
         flows[os.path.basename(path)[:-4]] = df
     meta_path = os.path.join(run_dir, "metadata.json")
-    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+    meta = {}
+    if os.path.exists(meta_path):
+        with open(meta_path, encoding="utf8") as arquivo:
+            meta = json.load(arquivo)
     return flows, meta
 
 
@@ -112,7 +115,6 @@ def throughput_mbps(df: pd.DataFrame, t_from: float | None = None, t_to: float |
     return float(8e-6 * (d["bytes_acked"].iloc[-1] - d["bytes_acked"].iloc[0]) / dt)
 
 
-# ----------------------------------------------------------------------------- TODO
 def detect_backoffs(t, cwnd, ssthresh=None, drop_frac: float = 0.2,
                     timeout_cwnd: int = 2) -> tuple[np.ndarray, np.ndarray]:
     """Detecta reducoes de janela de UM fluxo.
