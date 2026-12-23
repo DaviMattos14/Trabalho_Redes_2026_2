@@ -183,6 +183,7 @@ def main() -> None:
     ap.add_argument("--ping", action="store_true", help="trem de pings h1 -> r a 10 Hz")
     ap.add_argument("--switch", choices=["ovsbr", "lxbr"], default="ovsbr",
                     help="tipo de switch (lxbr se o Open vSwitch nao estiver disponivel)")
+    ap.add_argument("--repeticao", type=int, help="numero da rodada desta configuracao")
     ap.add_argument("--out", required=True, help="diretorio de saida")
     ap.add_argument("--cli", action="store_true", help="abrir a CLI do Mininet antes de sair")
     args = ap.parse_args()
@@ -277,8 +278,8 @@ def main() -> None:
             qthread.start()
         ping = None
         if args.ping:
-            ping = hosts[0].popen(f"ping -i 0.1 -D {r.IP()} > {os.path.join(args.out, 'ping.txt')}",
-                                  shell=True)
+            with open(os.path.join(args.out, "ping.txt"), "w") as ping_log:
+                ping = hosts[0].popen(["ping", "-i", "0.1", "-D", r.IP()], stdout=ping_log)
 
         clients = []
         for i, (h, cc) in enumerate(zip(hosts, ccs), start=1):
@@ -306,6 +307,7 @@ def main() -> None:
 
         meta = {
             "args": vars(args),
+            "repeticao": args.repeticao,
             "cc_por_fluxo": ccs,
             "rtt_prop_ms_por_fluxo": rtts,
             "rtt_medido_ping_ms": rtt_medido,

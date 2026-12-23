@@ -1,9 +1,8 @@
-# Rascunho de respostas — Partes 2 a 5
+# Anotações das rodadas de 06/12 · Partes 2 a 5
 
-**Status:** rascunho para revisar antes de incorporar ao relatório.  
-**Dados usados:** repetição feita em 06/12/2026, com as configurações do enunciado
-(`--duration 200`, Reno, RTT de propagação de 20 ms, gargalo de 1,5 Mb/s). Os dados
-anteriores foram preservados.
+Estas foram as contas que usamos para preparar as primeiras respostas. Depois da apresentação, fizemos outros testes com filas menores e com dois fluxos. Registramos as novas medições no [histórico do trabalho](../../status_trabalho_redes.md).
+
+Na Parte 2, repetimos os testes de 05/12 com um fluxo Reno de 200 s, RTT de propagação de 20 ms e gargalo de 1,5 Mb/s. Guardamos as duas séries para comparar as rodadas.
 
 ## Resultados da repetição
 
@@ -13,85 +12,46 @@ anteriores foram preservados.
 | q=100 | 593,2 ± 128,4 ms | 1998 | 76,33 pacotes | 96/48 pacotes | 1,416 Mb/s | 122 |
 
 ¹ Média de `backlog_pkts` para 10 s < t < 190 s.  
-² Medianas dos picos e vales locais observados após t=20 s; os valores são aproximados,
-pois a janela é amostrada e inteira.
+² Lemos os picos e os vales típicos nos gráficos depois dos primeiros 20 s.
 
 ## 2.1 — Interfaces da fila e do atraso
 
-Na configuração registrada em `metadata.json`, a fila do gargalo fica na interface
-`s1-eth2`: nela é aplicada uma fila `pfifo` com limite de q pacotes. O atraso de
-propagação de 20 ms é aplicado na saída do emissor, `h1-eth0`.
+Conferimos as interfaces no `metadata.json`. A fila `pfifo` fica em `s1-eth2`, na saída do gargalo. Aplicamos os 20 ms de atraso em `h1-eth0`, na saída do emissor.
 
-O atraso é colocado no emissor porque, em kernels recentes, o TCP Small Queues pode
-limitar a quantidade de pacotes que chega à fila do gargalo quando os pacotes continuam
-contabilizados como pertencentes à fila do socket emissor. O `netem` no enlace de acesso
-libera essa contabilização, permitindo que a fila do gargalo se comporte de forma mais
-parecida com a fila de um roteador separado.
+No Mininet, o emissor e o roteador compartilham o kernel. Com o `netem` no enlace de acesso, os pacotes deixam de contar na fila do socket do emissor antes de chegar ao gargalo. Assim evitamos que o TCP Small Queues limite o envio cedo demais.
 
 ## 2.2 — RTT e ocupação da fila
 
-O atraso de fila é aproximadamente a quantidade de dados enfileirados dividida pela
-taxa de serviço. Para pacotes de 1500 bytes e um gargalo de 1,5 Mb/s, cada pacote na
-fila acrescenta aproximadamente 8 ms. Assim:
+Para estimar a espera na fila, dividimos o volume de dados à frente do ping pela taxa de transmissão. No nosso enlace, cada pacote de 1500 bytes acrescenta cerca de 8 ms aos 20 ms de propagação.
 
 | Buffer | RTT estimado pela fila média | RTT médio medido |
 |---:|---:|---:|
 | q=20 | 20 ms + 14,60 × 8 ms ≈ 136,8 ms | 133,3 ms |
 | q=100 | 20 ms + 76,33 × 8 ms ≈ 630,6 ms | 593,2 ms |
 
-Os resultados mostram a tendência esperada: com q=100, a fila e o RTT médios são
-substancialmente maiores. A conta é aproximada: a média da fila acima usa somente
-10 < t < 190 s, enquanto o RTT médio inclui as amostras de ping da rodada inteira, e os
-dois monitores não amostram exatamente nos mesmos instantes.
+Com a fila de 100 pacotes, estimamos um RTT cerca de 37 ms acima do que medimos. A conta trata os pacotes como se todos tivessem 1500 bytes. Além disso, usamos a rodada inteira para o RTT e o trecho entre 10 e 190 s para a fila média.
 
-Nesta repetição, o maior RTT observado foi 266 ms para q=20 e 803 ms para q=100. O
-máximo de q=100 fica próximo do limite aproximado de 820 ms indicado no enunciado; o
-pico de q=20 ultrapassa a estimativa de 180 ms. Esse valor merece ser conferido em
-outras repetições, em vez de ser tratado como comportamento típico da configuração.
+O maior RTT com 100 pacotes foi de 803 ms, perto dos 820 ms que esperávamos com a fila cheia. Com 20 pacotes, o pico de 266 ms passou bem dos 180 ms previstos. Ao voltar aos registros, encontramos uma pausa na coleta dos dois monitores perto desse pico.
 
 ## 2.3 — Pico e vale da janela de congestionamento
 
-O RTT mínimo medido antes da carga foi aproximadamente 20 ms. Com 1,5 Mb/s, isso
-corresponde a um BDP de:
+Antes de começar a transferência, medimos um RTT mínimo de cerca de 20 ms. A conta do produto banda–atraso deu `1,5 Mb/s × 0,020 s = 30.000 bits`, o equivalente a 2,5 pacotes de 1500 bytes.
 
-```text
-1,5 Mb/s × 0,020 s = 30.000 bits = 2,5 pacotes de 1500 bytes
-```
+Somamos a esse valor o limite de cada fila. Para 20 pacotes, a previsão de 22,5 ficou perto do pico de 22 que lemos no gráfico. Para 100, esperávamos 102,5 e observamos 96. Mais tarde, investigamos o espaço ocupado pelos pings na fila para entender essa diferença.
 
-Portanto, `BDP + q` é aproximadamente 22,5 pacotes para q=20 e 102,5 pacotes para
-q=100. Depois da fase inicial, os picos observados foram aproximadamente 22 pacotes
-(q=20) e 96 pacotes (q=100). O primeiro é próximo de `BDP + q`; o segundo fica cerca
-de 6,5 pacotes abaixo da estimativa.
-
-Os vales foram aproximadamente 11 pacotes e 48 pacotes, respectivamente. Em ambos os
-casos, a razão vale/pico é cerca de 0,5, compatível com o fator multiplicativo
-`β = 1/2` do Reno. Os picos globais durante a inicialização não foram usados nessa
-comparação.
+Depois da partida, os vales ficaram em torno de 11 e 48 pacotes. Nos dois casos, a razão vale/pico ficou em 0,5, como esperávamos para o Reno.
 
 ## 2.4 — Buffer, atraso e vazão
 
-Um buffer maior permite que mais pacotes aguardem transmissão, mas não aumenta a taxa
-de serviço do gargalo, que continua sendo 1,5 Mb/s. Por isso, quando o enlace já está
-ocupado, o buffer adicional aumenta o atraso sem produzir aumento relevante de vazão.
-Nesta repetição, a vazão recebida foi aproximadamente 1,415 Mb/s para q=20 e
-1,416 Mb/s para q=100, enquanto o RTT médio subiu de 133,3 ms para 593,2 ms.
+Ao aumentar a fila, a vazão passou de 1,415 para 1,416 Mb/s e o RTT médio subiu de 133,3 para 593,2 ms. Com o enlace já perto da capacidade, o espaço extra na fila aumentou o tempo que os pacotes passaram esperando.
 
-Pela regra `B = RTT × C`, usando o RTT de propagação de 20 ms:
-
-```text
-B = 0,020 s × 1,5 Mb/s = 30.000 bits = 2,5 pacotes
-```
-
-Isso sugere um buffer teórico mínimo de aproximadamente 3 pacotes, arredondando para
-um número inteiro. As rodadas realizadas usaram apenas q=20 e q=100; portanto, elas
-não verificam experimentalmente se q≈3 mantém o gargalo ocupado. Para afirmar isso
-com base nos dados, seria necessária uma rodada adicional com buffer menor.
+Pela regra `B = RTT × C`, arredondamos os 2,5 pacotes do BDP para três. Em 06/12 tínhamos medido apenas os limites de 20 e 100 pacotes. Para conferir a previsão, testamos depois as filas de [1, 2, 3 e 20 pacotes](complemento-20261219/).
 
 ## Parte 3 — Aquecimento teórico e computacional
 
 ### 3.1 — Invariância por escala
 
-Com `c=10` e `μ=(1,1)`, para `x=(8,2)`, a média aritmética é 5 e a geométrica é 4:
+Com `c=10` e `μ=(1,1)`, começamos por `x=(8,2)`. A média aritmética é 5 e a geométrica é 4.
 
 ```text
 U(8,2) = 2 ln(5/4) = 0,446287
@@ -99,8 +59,7 @@ I(8,2) = 0
 D_IS((8,2) || (5,5)) = U + I = 0,446287
 ```
 
-Para `x=(4,1)`, a janela foi reduzida pela metade. As médias também caem pela metade,
-então a razão AM/GM — e, portanto, a injustiça — não muda:
+Quando passamos de `(8,2)` para `(4,1)`, as duas médias caem pela metade e a razão entre elas permanece em 5/4.
 
 ```text
 U(4,1) = 0,446287
@@ -116,7 +75,7 @@ todas as janelas pelo mesmo fator não altera `U`.
 ### 3.2 — Injustiça perto do ponto justo
 
 Para `x=(1+u,1-u)`, a média aritmética é 1 e a geométrica é `√(1-u²)`. Portanto,
-`U=-ln(1-u²)`. Os valores calculados com `ig_metrics.py` são:
+`U=-ln(1-u²)`. Conferimos os valores da tabela com `ig_metrics.py`.
 
 | u | U calculado | u² | U/u² |
 |---:|---:|---:|---:|
@@ -124,23 +83,15 @@ Para `x=(1+u,1-u)`, a média aritmética é 1 e a geométrica é `√(1-u²)`. P
 | 0,10 | 0,0100503 | 0,0100000 | 1,00503 |
 | 0,05 | 0,0025031 | 0,0025000 | 1,00125 |
 
-Quando `u` é pequeno, `-ln(1-u²) ≈ u²`. Se o desvio passa de `u` para `βu` a cada
-ciclo, então `U(βu)/U(u) → β²` quando `u → 0`. Para Reno, `β=1/2`, então a razão
-tende a `1/4`, e não a `1/2`. A simulação `simula_aimd.py` também mostra essa
-convergência: a razão por ciclo se aproxima de 0,25 (0,250005 no último ciclo
-reportado).
+À medida que `u` se aproxima de zero, `U/u²` se aproxima de 1. Se em cada ciclo o desvio cai pela metade, o quadrado do desvio cai para um quarto. Na simulação com `simula_aimd.py`, a razão entre os valores de injustiça no último ciclo foi de 0,250005.
 
-## Parte 4 — primeiros resultados
+## Parte 4 — Primeiros resultados
 
-Foram feitas três rodadas com n=2, Reno, RTT de 40 ms, gargalo de 10 Mb/s, B=100,
-inícios separados por 15 s e 120 s de duração após o início do segundo fluxo.
-O tempo total de cada rodada fica em torno de 135 s por causa do escalonamento.
+Fizemos três rodadas de 135 s com dois fluxos Reno. Começamos o segundo 15 s depois do primeiro e mantivemos ambos ativos por mais 120 s. Usamos um enlace de 10 Mb/s, RTT de 40 ms e fila de 100 pacotes.
 
 ### 4.1 e 4.2 — Janelas e decomposição
 
-Os gráficos estão em `resultados/p4/`. Para `c`, o BDP é
-`10 Mb/s × 0,040 s / (1500 × 8) ≈ 33,33` pacotes, logo `c=BDP+B≈133,33` pacotes.
-A soma média das janelas imediatamente antes dos eventos detectados foi:
+Calculamos o BDP em pacotes, `10 Mb/s × 0,040 s / (1500 × 8) ≈ 33,33`. Somando os 100 pacotes da fila, chegamos a `c ≈ 133,33`. Para comparar com os [gráficos](../p4/), somamos as janelas logo antes de cada evento.
 
 | Repetição | Soma média de cwnd antes da perda |
 |---:|---:|
@@ -148,18 +99,11 @@ A soma média das janelas imediatamente antes dos eventos detectados foi:
 | 2 | 127,93 pacotes |
 | 3 | 126,59 pacotes |
 
-A média entre as rodadas é 127,47 pacotes, cerca de 4,4% abaixo de `c`. Na série da
-repetição 1, a maior diferença numérica entre `D` e `U+I` foi `2,442×10⁻¹⁵`, consistente
-com erro de arredondamento.
+A média simples das três rodadas foi de 127,47 pacotes. Quando demos o mesmo peso a cada um dos 134 eventos, como no relatório, obtivemos 127,48 pacotes. Nos dois casos, ficamos cerca de 4,4% abaixo de `c`. Na primeira rodada, a maior diferença entre `D` e `U+I` foi de `2,442×10⁻¹⁵`.
 
 ### 4.3 — Eventos de perda
 
-`detect_backoffs` usa mudanças de `ssthresh` e, como alternativa, quedas abruptas de
-`cwnd`; também separa os timeouts. Como `ss -tin` deixa `ssthresh` vazio antes de o
-limiar ser informado, a primeira amostra válida após esse vazio também é tratada como
-um evento. Os eventos entre fluxos foram agrupados numa janela de 50 ms (40 ms de RTT
-mais um intervalo de amostragem). O estado “depois” foi medido um RTT após o último
-sinal do evento, para dar tempo à redução gradual do PRR.
+Programamos `detect_backoffs` para marcar mudanças de `ssthresh` e quedas bruscas de `cwnd`. O primeiro valor de `ssthresh` depois de um campo vazio também conta como mudança. Na análise de 06/12, agrupamos os sinais em intervalos de 50 ms e esperamos 40 ms depois do último sinal para medir a injustiça. Essa espera dá tempo para o Reno reduzir a janela aos poucos durante a recuperação.
 
 | Repetição | Eventos: um fluxo atingido | Eventos: dois fluxos atingidos |
 |---:|---:|---:|
@@ -167,32 +111,19 @@ sinal do evento, para dar tempo à redução gradual do PRR.
 | 2 | 40 | 4 |
 | 3 | 41 | 3 |
 
-No total, 123 de 134 eventos agrupados atingiram somente um fluxo; apenas 11 atingiram
-ambos. A injustiça `U` diminuiu após 39/123 eventos de um fluxo e 3/11 eventos de dois
-fluxos. Nos 11 eventos que atingiram ambos, `U` não ficou inalterada dentro do piso de
-ruído estimado. Portanto, a previsão de invariância não aparece claramente nesta
-medição; os eventos nem sempre são simultâneos e a janela de observação inclui a
-recuperação PRR.
+Em 123 dos 134 eventos, apenas um fluxo reagiu. A injustiça diminuiu em 39 desses casos. Nos 11 eventos com reação dos dois, a injustiça caiu em três e aumentou em oito. A demonstração da Parte 3 pressupõe que as duas janelas diminuam na mesma proporção. A proximidade entre os sinais, por si só, não basta para identificar esse tipo de corte.
 
 ### 4.4 — Razão entre ciclos
 
-O cálculo usa os valores de `U` antes de eventos consecutivos, depois que cada fluxo
-teve sua primeira redução e enquanto ambos os valores de `U` estão acima de dez vezes o
-piso estimado `(2 w̄)⁻²`. Isso deixa 40, 36 e 24 razões limpas nas três rodadas. Como a
-razão é multiplicativa, o resumo geométrico entre rodadas é 0,893, com IC de 95% de
-0,588 a 1,357. A média aritmética das médias por rodada é 6,526, com IC de 95% de
-4,037 a 9,015. Ambos diferem da previsão `β²=0,25`; os resultados são muito variáveis
-e a maioria dos eventos atinge apenas um dos fluxos, então ainda não isolam ciclos de
-perda sincronizada.
+Começamos a comparação após a primeira redução de cada fluxo. Para evitar que variações de um pacote dominassem a razão, selecionamos pares de eventos consecutivos em que os dois valores de `U` superavam dez vezes o piso estimado `(2 w̄)⁻²`. Aproveitamos 40, 36 e 24 pares nas três rodadas.
 
-## Parte 5 — Lei de escala janela × perda
+Obtivemos uma razão geométrica de 0,893 (IC de 95% de 0,588 a 1,357). A média aritmética das médias por rodada foi de 6,526 (IC de 4,037 a 9,015). Como a maioria dos eventos envolveu apenas um fluxo, voltamos a esses mesmos arquivos para testar outro intervalo de agrupamento. Registramos a comparação na questão 4.4 do relatório.
 
-Foram feitas três rodadas para cada probabilidade de perda, com Reno, um fluxo,
-RTT de 100 ms, gargalo de 50 Mb/s, buffer de 2000 pacotes e 200 s por rodada.
-A janela média foi calculada descartando os primeiros 20 s, conforme o enunciado.
-O ajuste foi feito sobre as 12 médias individuais em escala log-log; as barras do
-gráfico mostram o desvio padrão entre as três repetições. Na tabela, `±` também indica
-desvio padrão amostral; a coluna de timeouts é o total nas três repetições.
+## Parte 5 — Janela e perda aleatória
+
+Rodamos três vezes cada configuração com um fluxo Reno, RTT de 100 ms, gargalo de 50 Mb/s e fila de 2000 pacotes. Em cada rodada de 200 s, calculamos a janela média nos últimos 180 s. Ajustamos uma reta às 12 médias em escala log-log.
+
+Na tabela, `±` indica o desvio padrão entre as três rodadas de cada ponto. Somamos os timeouts das três repetições.
 
 | Probabilidade de perda p | Janela média (pacotes) | Backoffs detectados após 20 s por rodada | Timeouts após 20 s (total) |
 |---:|---:|---:|---:|
@@ -201,76 +132,12 @@ desvio padrão amostral; a coluna de timeouts é o total nas três repetições.
 | 5×10⁻³ | 17,279 ± 1,819 | 274,0 ± 29,2 | 1 |
 | 2×10⁻² | 8,321 ± 0,340 | 442,7 ± 5,5 | 67 |
 
-O ajuste resultou em inclinação `−0,52437` (IC 95%: `−0,55032` a `−0,49843`),
-portanto `α̂ = 1,9070` (IC 95%: `1,8171` a `2,0063`). O valor teórico de Reno é
-`α=2`, correspondente à inclinação `−1/2`; ele está dentro do intervalo estimado.
-As médias medidas também ficam próximas da curva de Mathis
-`w̄ ≈ 1,22/√p`: as previsões para os quatro pontos são aproximadamente 86,3, 38,6,
-17,3 e 8,6 pacotes, respectivamente. A contagem de eventos após os primeiros 20 s
-aumenta com p, e os 67 timeouts no ponto `p=0,02` indicam que essa configuração já
-inclui recuperações por timeout, não apenas reduções rápidas de janela.
+A inclinação da reta foi de −0,52437 (IC de 95% de −0,55032 a −0,49843). Com `α̂ = −1/inclinação`, obtivemos 1,9070 (IC de 95% de 1,8171 a 2,0063). Esse intervalo inclui o valor 2 previsto para o Reno. Pela lei de Mathis, `w̄ ≈ 1,22/√p`, esperaríamos janelas de 86,3, 38,6, 17,3 e 8,6 pacotes.
 
-O enunciado menciona `2×10⁵` RTTs na simulação de AIMD. Com RTT de 100 ms, isso
-equivale a `20.000 s`, ou aproximadamente 5,56 horas por ponto; cada rodada deste
-experimento durou 200 s, cerca de 2.000 RTTs. Repetir três vezes cada ponto permitiu
-estimar a variabilidade experimental em cerca de 40 minutos de tempo de execução,
-mas a comparação com a simulação deve considerar essa diferença de duração.
+Na configuração com 2% de perda, classificamos 67 sinais como timeout. Na revisão da questão 5.2, comparamos o que o detector marcou com as retransmissões do iperf3 e os descartes da fila.
 
-## Arquivos e reprodução
+Com RTT de 100 ms, os 200 mil RTTs da simulação equivalem a 5,56 horas por ponto. Nossas 12 rodadas somaram 40 minutos de tráfego.
 
-Os dados e gráficos da Parte 2 estão em:
+## Dados e reprodução
 
-- `repeticao-20261206/q20/` e `repeticao-20261206/q100/`
-- `repeticao-20261206/p2-q20.png` e `repeticao-20261206/p2-q100.png`
-
-Os dados e gráficos da Parte 4 estão em:
-
-- `resultados/p4/reno-n2-B100/rep1/`, `rep2/` e `rep3/`
-- `resultados/p4/p4-cwnd-reno-n2-B100.png` e
-  `resultados/p4/p4-decomp-reno-n2-B100.png`
-
-Os dados e o gráfico da Parte 5 estão em:
-
-- `resultados/p5/reno-p2e-4/`, `reno-p1e-3/`, `reno-p5e-3/` e `reno-p2e-2/`,
-  cada uma com `rep1/`, `rep2/` e `rep3/`
-- `resultados/p5/p5-scaling.png`
-
-Comandos usados, a partir de `trabalho-redes-ig/ig_starter/`:
-
-```bash
-sudo modprobe sch_netem
-sudo sysctl -w net.ipv4.tcp_no_metrics_save=1
-
-sudo python3 dumbbell.py --n 1 --cc reno --rtt-ms 20 --bw 1.5 \
-     --buffer 100 --duration 200 --qmon --ping \
-     --out ../../resultados/p2/repeticao-20261206/q100
-python3 plot_cwnd.py ../../resultados/p2/repeticao-20261206/q100 \
-     -o ../../resultados/p2/repeticao-20261206/p2-q100.png
-
-sudo python3 dumbbell.py --n 1 --cc reno --rtt-ms 20 --bw 1.5 \
-     --buffer 20 --duration 200 --qmon --ping \
-     --out ../../resultados/p2/repeticao-20261206/q20
-python3 plot_cwnd.py ../../resultados/p2/repeticao-20261206/q20 \
-     -o ../../resultados/p2/repeticao-20261206/p2-q20.png
-
-for rep in 1 2 3; do
-  sudo python3 dumbbell.py --n 2 --cc reno --rtt-ms 40 --bw 10 --buffer 100 \
-       --stagger 15 --duration 120 --qmon \
-       --out ../../resultados/p4/reno-n2-B100/rep${rep}
-done
-python3 plot_cwnd.py ../../resultados/p4/reno-n2-B100/rep1 \
-     -o ../../resultados/p4/p4-cwnd-reno-n2-B100.png
-python3 analisa_p4.py ../../resultados/p4/reno-n2-B100/rep1 \
-     ../../resultados/p4/reno-n2-B100/rep2 ../../resultados/p4/reno-n2-B100/rep3 \
-     -o ../../resultados/p4/p4-decomp-reno-n2-B100.png
-
-for spec in "0.02 p2e-4" "0.1 p1e-3" "0.5 p5e-3" "2 p2e-2"; do
-  read -r loss tag <<< "$spec"
-  for rep in 1 2 3; do
-    sudo python3 dumbbell.py --n 1 --cc reno --rtt-ms 100 --bw 50 --buffer 2000 \
-         --loss "$loss" --duration 200 \
-         --out "../../resultados/p5/reno-${tag}/rep${rep}"
-  done
-done
-python3 analisa_p5.py ../../resultados/p5 -o ../../resultados/p5/p5-scaling.png
-```
+Guardamos as [medições de fila](repeticao-20261206/), as [três primeiras rodadas com dois fluxos](../p4/reno-n2-B100/) e as [rodadas de perda aleatória](../p5/) em pastas separadas. Para refazer os gráficos, basta executar `./plot_all.sh` na raiz do projeto. Os comandos individuais ficam no [README](../../README.md).

@@ -36,45 +36,51 @@ Rio de Janeiro, Brasil\\
 \maketitle
 
 \begin{abstract}
-Comparamos o atraso e a vazão de um fluxo TCP Reno em um gargalo de
-1,5 Mb/s. Ao ampliar a fila de 20 para 100 pacotes, o RTT médio passou de
-133,3 para 593,2 ms. A vazão mudou apenas 0,001 Mb/s. Com dois fluxos,
-investigamos se a divisão da banda se aproxima do equilíbrio como prevê
-o modelo AIMD. A razão geométrica entre valores sucessivos de injustiça
-passou de 0,893 para 0,577 quando ampliamos o intervalo de agrupamento dos
-sinais de perda de 50 para 160 ms. Essa sensibilidade limita a comparação
-com a previsão de 0,25 para perdas sincronizadas. Em um terceiro experimento,
-variamos a probabilidade de perda e estimamos um expoente de 1,907 para a
-janela média, compatível com o valor teórico 2.
+Ao aumentar a fila do gargalo de 20 para 100 pacotes, medimos um aumento
+de 460 ms no tempo médio de ida e volta, com uma diferença de apenas
+0,001 Mb/s na vazão. Para descobrir quanto espaço de fila bastava nesse
+enlace de 1,5 Mb/s, repetimos o teste com filas menores. Com três pacotes,
+obtivemos praticamente a mesma vazão que com 20, e o tempo de ida e volta
+caiu de 130,1 para 33,1 ms. Em seguida, estudamos como dois fluxos Reno
+dividem a banda. A razão geométrica entre valores sucessivos de injustiça
+variou conforme o intervalo que usamos para agrupar os sinais de perda.
+Ao passar de 50 para 160 ms, a razão caiu de 0,893 para 0,577 na primeira
+série e de 0,705 para 0,440 na segunda. Por fim, variamos a probabilidade
+de perda e estimamos em 1,907 o expoente da relação entre a janela média
+e a perda, próximo de 2, como prevê a lei de Mathis.
 
 \keywords{TCP Reno \and Bufferbloat \and Mininet \and AIMD \and Itakura--Saito}
 \end{abstract}
 
 \section*{Introdução}
 
-Uma transferência pode ocupar quase toda a capacidade de um enlace e,
-ao mesmo tempo, atrasar a resposta de outras aplicações. Isso ocorre quando
-os pacotes passam muito tempo na fila do gargalo, fenômeno conhecido como
-\emph{bufferbloat}. Investigamos quanto esse atraso depende do limite da
-fila e como dois fluxos dividem o mesmo enlace.
+Durante uma transferência longa, os pacotes de outras aplicações podem
+passar mais tempo esperando na fila do roteador do que percorrendo o
+resto do caminho. Esse aumento do atraso causado pelo acúmulo de pacotes
+na fila é conhecido como \emph{bufferbloat}. Para medi-lo, enviamos pings
+enquanto um fluxo TCP ocupava o enlace e comparamos o tempo de ida e
+volta (RTT) para diferentes tamanhos de fila.
 
-Usamos o TCP Reno do Linux. Na prevenção de congestionamento, sua janela
-cresce cerca de um pacote por tempo de ida e volta (RTT). No modelo de
-aumento aditivo e redução multiplicativa (AIMD), a janela cai à metade
-ao detectar uma perda. Comparamos esse modelo com a evolução das janelas
-no Linux e, por fim, com a relação entre perda e janela média prevista pela
-lei de Mathis~\cite{enunciado,mathis}.
+Nos experimentos usamos o TCP Reno do Linux. Na fase de prevenção de
+congestionamento, a janela do Reno cresce cerca de um pacote por RTT.
+No modelo de aumento aditivo e redução multiplicativa (AIMD), uma perda
+faz a janela cair pela metade. A partir dessa regra, estudamos como
+dois fluxos dividem a banda ao longo de vários ciclos e como a janela
+média de um único fluxo varia com a probabilidade de perda
+aleatória~\cite{enunciado,mathis}.
 
 \section{Ambiente e metodologia}
 
-O Mininet~\cite{mininet} emulou uma rede em que os emissores se ligam a
-\texttt{s1}, atravessam um enlace de capacidade $C$ até \texttt{s2} e
-alcançam o receptor \texttt{r}. O iperf3 gerou o tráfego. Registramos a
-janela de congestionamento (\texttt{cwnd}) a cada 10 ms e calculamos a
-vazão útil a partir dos dados recebidos. As rodadas principais usaram
-Ubuntu 24.04.5 LTS, kernel 7.0.0-44-generic, quatro CPUs virtuais, 4 GB de
-memória, Mininet 2.3.0, iperf3 3.16 e Python 3.12.3. A questão 2.4 descreve
-o ambiente do teste complementar.
+Montamos a rede no Mininet~\cite{mininet}. Os pacotes saem dos emissores,
+passam pelo switch \texttt{s1}, atravessam o gargalo de capacidade $C$
+até \texttt{s2} e chegam ao receptor \texttt{r}. Usamos o iperf3 para
+gerar o tráfego e medir a vazão útil no receptor. A cada 10 ms, coletamos
+a janela de congestionamento (\texttt{cwnd}) de cada emissor.
+
+Na primeira série, usamos uma máquina virtual com quatro CPUs e 4 GB de
+memória, Ubuntu 24.04.5 LTS, kernel 7.0.0-44-generic, Mininet 2.3.0,
+iperf3 3.16 e Python 3.12.3. Para as medições complementares das Partes 2
+e 4, usamos uma segunda configuração, descrita na questão 2.4.
 
 \subsection*{Métricas}
 
@@ -96,11 +102,12 @@ Com $x_r^\star=c/n$, a distância de Itakura--Saito é
 =\mathcal{U}(x)+\mathcal{I}(x).
 \label{eq:decomp}
 \end{equation}
-Essa decomposição é usada na análise da Parte 4, conforme as definições do
-enunciado \cite{enunciado}.
+Na Parte 4, usamos essa decomposição do enunciado~\cite{enunciado}
+para separar dois efeitos. A injustiça mede o desequilíbrio entre os
+fluxos e a ineficiência mede quanto a soma das janelas se afasta de $c$.
 
 \section{Efeito do tamanho da fila}
-\questao{2.1}{Onde ficam a fila e o atraso?}
+\questao{2.1}{Topologia e interfaces}
 
 Com um emissor, o gargalo é a saída \texttt{s1-eth2} para \texttt{s2}.
 O HTB limita a taxa a 1,5 Mb/s e a fila \texttt{pfifo} comporta $B=20$
@@ -111,17 +118,18 @@ o kernel, o mecanismo TCP Small Queues poderia limitar prematuramente o
 envio e impedir o enchimento da fila de \texttt{s1}. Conferimos as
 interfaces e os comandos \texttt{tc} nos metadados de cada rodada.
 
-\questao{2.2}{Quanto da espera vem da fila?}
+\questao{2.2}{Relação entre o RTT e a ocupação da fila}
 
-Para cada limite, monitoramos um fluxo Reno por 200 s e enviamos dez pings
-por segundo. A Tabela~\ref{tab:p2} e a Figura~\ref{fig:p2} usam a repetição
-de 6 de dezembro. Calculamos o RTT com todas as respostas do ping e a fila
-média entre 10 e 190 s, excluindo as transições de início e fim.
+Em 5 e 6 de dezembro, rodamos o experimento com filas de 20 e 100 pacotes.
+Em cada rodada, mantivemos um fluxo Reno por 200 s e enviamos dez pings por
+segundo. Para calcular o RTT médio, usamos todas as respostas. Na média
+da fila, consideramos o trecho de 10 a 190 s para evitar as transições do
+início e do fim da transferência. A Tabela~\ref{tab:p2} reúne os dois dias.
+Usamos os gráficos de 06/12 (Figura~\ref{fig:p2}) para analisar a janela.
 
 \begin{table}[!ht]
-\caption{Resultados das duas rodadas da Parte 2 (05/12 e 06/12). O pico e
-o vale da janela são estimativas visuais das medianas locais após os
-primeiros 20 s, medidas na repetição de 06/12.}
+\caption{Resultados das duas rodadas da Parte 2 (05/12 e 06/12). Os picos e vales são valores típicos lidos nos gráficos de 06/12
+após os primeiros 20 s.}
 \label{tab:p2}
 \centering
 \begin{tabular}{lrrrr}
@@ -132,7 +140,7 @@ Métrica & 05/12 & 06/12 & 05/12 & 06/12\\
 RTT médio (ms) & 135,4 & 133,3 & 607,5 & 593,2\\
 Desvio padrão do RTT (ms) & 33,3 & 28,7 & 133,9 & 128,4\\
 RTT máximo (ms) & 350 & 266 & 1880 & 803\\
-Fila média (pacotes) & 14,6 & 14,60 & 76,7 & 76,33\\
+Fila média (pacotes) & 14,60 & 14,60 & 76,73 & 76,33\\
 Pico/vale aproximado da cwnd (pacotes) & & 22/11 & & 96/48\\
 Referência BDP $+B$ (pacotes) & \multicolumn{2}{c}{22,5} & \multicolumn{2}{c}{102,5}\\
 Vazão recebida (Mb/s) & 1,388 & 1,415 & 1,387 & 1,416\\
@@ -154,104 +162,122 @@ Descartes no gargalo & 223 & 232 & 124 & 122\\
 \Description{Gráficos da janela de congestionamento, fila e RTT para buffers de
 20 e 100 pacotes, respectivamente.}
 \caption{Janela de congestionamento, ocupação da fila e RTT para as duas
-configurações da Parte 2.}
+configurações da Parte 2 em 06/12. À esquerda, 20 pacotes. À direita, 100.}
 \label{fig:p2}
 \end{figure}
 
-A transmissão de um pacote de 1500 bytes leva
-$1500\times8/(1{,}5\times10^6)=0{,}008$ s. Com $Q$ pacotes à frente,
-estimamos $\mathrm{RTT}\approx 20+8Q$ em milissegundos. As filas médias
-da tabela dão 136,8 e 630,6 ms, frente aos 133,3 e 593,2 ms medidos.
-A conta supõe pacotes de mesmo tamanho e usa amostras de fila e de ping
-tomadas em instantes e intervalos diferentes.
+No gargalo de 1,5 Mb/s, transmitir 1500 bytes leva 8 ms. Assim, para
+$Q$ pacotes desse tamanho à frente do ping, esperamos um RTT de
+aproximadamente $20+8Q$ ms. Com as filas médias de 06/12, chegamos
+a 136,8 e 630,6 ms, frente aos 133,3 e 593,2 ms que medimos. A conta
+considera todos os pacotes do mesmo tamanho. Na prática, os próprios
+pings ocupam espaço na fila e são bem menores que os pacotes TCP.
 
 \paragraph{O pico de 266 ms.}
-Com 20 pacotes, 22 das 1969 respostas ultrapassaram a estimativa de
-180 ms para a fila cheia. Os pings 670 e 671 levaram 266 e 257 ms.
-O primeiro chegou em $t=66{,}940$ s. Logo antes, o monitor da fila
-ficou 123,1 ms sem registrar amostras (de 66,7932 a 66,9163 s), e o
-da janela ficou 129,8 ms sem amostras (de 66,7867 a 66,9165 s). Ambos
-costumam registrar um ponto a cada 10 ms. A coincidência sugere uma
-interrupção na execução ou na coleta dentro da máquina virtual.
-Sem registros de escalonamento nesse intervalo, a causa permanece aberta.
+Com a fila de 20 pacotes cheia, a conta acima dá 180 ms. Como 22 das
+1969 respostas ultrapassaram esse valor, voltamos aos registros da rodada.
+Os pings 670 e 671 levaram 266 e 257 ms. Pouco antes de recebermos
+a primeira dessas respostas, por volta de 67 s, os monitores da fila e
+da janela ficaram 123 e 130 ms sem registrar amostras, respectivamente.
+Os dois normalmente registram uma amostra a cada 10 ms. Essa coincidência
+sugere uma pausa na execução da VM ou na coleta.
 
-Na rodada anterior, também com 20 pacotes, o RTT médio foi 135,4 ms e o
-máximo chegou a 350 ms. Com 100 pacotes, as duas médias foram 607,5 e
-593,2 ms. A primeira rodada teve um pico de 1880 ms no primeiro ping,
-enquanto na repetição o máximo foi 803 ms. Esse pico corresponde ao
-\texttt{icmp\_seq=1}, e a resposta seguinte voltou em 20,9 ms, com a fila
-ainda vazia. Por isso o atribuímos à inicialização da rodada (resolução
-ARP e aprendizado do switch), e não à fila do gargalo. Os extremos
-variaram entre as rodadas, mas a diferença entre as médias dos dois
-buffers superou 450 ms em ambas.
+\paragraph{O primeiro ping de 05/12.}
+Com a fila de 100 pacotes, a primeira resposta levou 1880 ms e a seguinte,
+apenas 20,9 ms. Mesmo cheia, a fila explicaria um RTT de cerca de 820 ms.
+Também encontramos uma lacuna de quase dois segundos no registro da fila,
+com zero pacotes nas leituras imediatamente antes e depois da pausa.
+O Mininet já havia configurado o ARP estático e enviado dez pings de
+aquecimento. Como faltam as amostras justamente nesse trecho, a causa
+do pico continua incerta. Incluímos essa resposta na média de 05/12.
 
 \questao{2.3}{Picos e vales da janela}
 
-O produto banda--atraso (BDP) é $1{,}5\times10^6\times0{,}020=30\,000$
-bits, ou 2,5 pacotes de 1500 bytes. Com $B=20$, o pico típico foi 22,
-meio pacote abaixo dos 22,5 previstos por $\mathrm{BDP}+B$. Com $B=100$, o pico foi 96, cerca de 6,5 pacotes abaixo de 102,5. O modelo usa
-pacotes de tamanho fixo e supõe que a janela coincide com o volume em
-trânsito quando a fila enche. Com $B=100$, parte da diferença vem dos
-próprios pings: o limite da \texttt{pfifo} conta pacotes, e não bytes, e
-com a fila cheia o RTT passa de 800 ms, de modo que vários pings esperam
-na fila ao mesmo tempo. No instante de fila máxima da repetição, o
-\texttt{queue.csv} registra 100 pacotes e 145\,736 bytes. Com quadros TCP
-de 1514 bytes e pings de 98 bytes, isso corresponde a 96 pacotes TCP e
-4 pings, e 96 é justamente o pico da janela. Com $B=20$, a mesma conta
-dá 20 pacotes TCP e nenhum ping. As razões vale/pico foram
-$11/22=48/96=0{,}5$, compatíveis com a redução multiplicativa do Reno.
-Na Figura~\ref{fig:p2}, a fila e o RTT recuam após as quedas da janela.
-O Reno reage ao sinal de perda, enquanto o aumento do RTT reflete o tempo
-de espera.
+O produto banda--atraso (BDP) vale $1{,}5\times10^6\times0{,}020
+=30\,000$ bits, ou 2,5 pacotes de 1500 bytes. Somando a fila ao BDP,
+esperaríamos picos de 22,5 e 102,5 pacotes. Na Figura~\ref{fig:p2},
+os picos típicos foram 22 e 96. Os vales foram 11 e 48, respectivamente.
+Em ambos os casos, a razão vale/pico foi $0{,}5$, como prevê o Reno.
 
-\questao{2.4}{Quanto espaço de fila mantém o enlace ocupado?}
+A diferença de 6,5 pacotes no caso de $B=100$ nos levou a conferir
+quantos bytes havia na fila quando todas as posições estavam ocupadas.
+Na \texttt{pfifo}, um ping ocupa uma posição inteira, assim como um
+pacote TCP. Se os pings estiverem esperando na fila, cabem menos pacotes
+da transferência.
 
-A fila maior manteve mais pacotes à espera de uma saída que já operava
-perto de sua capacidade útil. O RTT médio cresceu por um fator de 4,45 e a
-vazão passou de 1,415 para 1,416 Mb/s. Na rodada anterior, as vazões também
-foram próximas, 1,388 e 1,387 Mb/s, respectivamente.
+Após os primeiros 20 s de 06/12, encontramos 118 amostras com a fila
+de 100 pacotes cheia. Em 80 delas, o total era de 140\,072 bytes.
+Uma combinação que dá exatamente essa soma é a de 92 quadros TCP de
+1514 bytes e oito pings de 98 bytes. Na fila de 20 pacotes, 434 das
+588 amostras de fila cheia somavam 27\,448 bytes, o equivalente a 18
+quadros TCP e dois pings com esses mesmos tamanhos.
 
-No modelo, após o corte da janela, devem restar pelo menos tantos pacotes
-quanto o BDP para manter a transmissão. Assim,
-$(\mathrm{BDP}+B)/2\geq\mathrm{BDP}$ implica $B\geq\mathrm{BDP}$.
-Arredondando 2,5 para cima, chegamos a três pacotes.
+Somando o BDP a essas estimativas, chegamos a 94,5 e 20,5 pacotes.
+Para comparar com a janela do emissor, buscamos a leitura de
+\texttt{cwnd} mais próxima de cada uma dessas amostras, com tolerância
+de 10 ms. As medianas foram 95 e 21 pacotes. A proximidade dos valores
+reforça a hipótese de que os pings explicam parte da diferença. Como o
+monitor registra apenas o total de bytes e de pacotes, a composição
+exata da fila é desconhecida.
 
-Em 19 de dezembro, verificamos essa estimativa em quatro rodadas
-complementares de 60 s, uma por limite de fila. Mantivemos o Reno, o
-gargalo de 1,5 Mb/s, o RTT de propagação de 20 ms e os monitores de fila e
-ping. Como usamos outra máquina virtual (QEMU, Ubuntu 24.04.5, kernel
-6.8.0-155-generic, quatro CPUs virtuais e 3 GB de memória), repetimos
-também o caso de 20 pacotes como referência local. O \texttt{vmstat}
-registrou pelo menos 75\% de CPU ociosa em cada intervalo de um segundo.
+\questao{2.4}{Estimativa do buffer mínimo}
+
+Ao passar de 20 para 100 pacotes, medimos praticamente a mesma vazão
+nos dois dias. Em 06/12, por exemplo, ela passou de 1,415 para
+1,416 Mb/s, enquanto o RTT médio ficou 4,45 vezes maior. O enlace já
+operava perto da capacidade útil com 20 pacotes. O espaço adicional
+aumentou o tempo de espera para transmitir pelo mesmo gargalo.
+
+Para estimar quanto poderíamos reduzir a fila, consideramos o instante
+em que o Reno corta a janela pela metade. Para manter o enlace ocupado,
+precisam sobrar pelo menos tantos pacotes em trânsito quanto o BDP.
+Da condição $(\mathrm{BDP}+B)/2\geq\mathrm{BDP}$, obtemos
+$B\geq\mathrm{BDP}$. Como o BDP vale 2,5 pacotes, a previsão é de
+três pacotes.
+
+Testamos filas de 1, 2 e 3 pacotes em uma VM com QEMU, Ubuntu 24.04.5,
+kernel 6.8.0-155-generic, quatro CPUs virtuais e 3 GB de memória.
+Repetimos o teste de 20 pacotes nessa VM para comparar os quatro limites
+nas mesmas condições, com Reno, gargalo de 1,5 Mb/s e propagação de 20 ms.
+
+Para cada limite, fizemos uma rodada de 60 s em 19/12 e duas em 22/12.
+Repetimos a primeira medição de 22/12 com três pacotes porque o relógio
+da VM recuou 2,48 s durante a coleta. Na Tabela~\ref{tab:minimo}, usamos
+a nova medição no lugar da tentativa com sobreposição de horários.
 
 \begin{table}[!ht]
 \centering
-\caption{Teste complementar do buffer mínimo. O RTT médio considera as
-respostas recebidas. Medimos a vazão no receptor ao longo da rodada e
-a fração de amostras com fila ocupada entre 10 e 55 s.}
-\begin{tabular}{lrrrr}
+\caption{Médias das três rodadas válidas por limite. O intervalo de
+confiança da vazão usa a distribuição $t$ com dois graus de liberdade.
+A última coluna indica a fração das amostras entre 10 e 55 s em que
+havia pelo menos um pacote na fila.}
+\label{tab:minimo}
+\begin{tabular}{rrrrr}
 \toprule
-Limite da fila (pacotes) & 1 & 2 & 3 & 20\\
+Fila & Vazão útil & IC de 95\% & RTT médio & Fila ocupada\\
+(pacotes) & (Mb/s) & (Mb/s) & (ms) & \\
 \midrule
-Vazão útil (Mb/s) & 1,275 & 1,380 & 1,415 & 1,412\\
-RTT médio (ms) & 22,7 & 27,7 & 33,0 & 130,0\\
-Fila com pelo menos um pacote & 19,7\% & 55,5\% & 78,0\% & 100\%\\
+1  & 1,2695 & 1,2445 a 1,2945 & 23,0 & 19,2\%\\
+2  & 1,3841 & 1,3664 a 1,4017 & 27,5 & 55,8\%\\
+3  & 1,4146 & 1,4143 a 1,4149 & 33,1 & 78,2\%\\
+20 & 1,4127 & 1,4112 a 1,4143 & 130,1 & 100\%\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Com três pacotes, a vazão ficou a menos de 0,2\% da referência de 20
-pacotes. Com dois, ficou cerca de 2,3\% abaixo dela. Entre os limites
-testados, três foi o menor que reproduziu a vazão de referência com
-diferença inferior a 1\%. Uma fila vazia pode coincidir com um pacote
-em transmissão. Assim, os dados apoiam a estimativa de três pacotes para
-manter a vazão média, mas uma rodada por configuração não demonstra
-ocupação contínua do enlace.
+Usamos como critério uma diferença de vazão média inferior a 1\% em
+relação à fila de 20 pacotes. Com dois pacotes, a vazão ficou 2,03\%
+abaixo da referência. Com três, ficou 0,13\% acima, e o RTT caiu de
+130,1 para 33,1 ms. Três foi, portanto, o menor limite que atendeu
+ao critério. Medir a ocupação contínua do enlace exigiria acompanhar
+também os pacotes em transmissão, pois a fila pode estar vazia enquanto
+o enlace ainda transmite o último pacote.
 
 \section{Verificações do modelo AIMD}
-\questao{3.1}{Por que um corte proporcional preserva a injustiça?}
+\questao{3.1}{Invariância da injustiça por mudança de escala}
 
-Com $c=10$ e $x=(8,2)$, as médias aritmética e geométrica valem 5 e 4.
+Começamos com o exemplo do enunciado. Para $c=10$ e $x=(8,2)$, as médias
+aritmética e geométrica valem 5 e 4.
 Logo, $\mathcal U=2\ln(5/4)=0{,}446287$, $\mathcal I=0$ e
 $\mathcal D_{\mathrm{IS}}=0{,}446287$. Ao passar para $(4,1)$, a proporção
 continua em quatro para um, mas o total cai de 10 para 5.
@@ -269,7 +295,7 @@ sai da raiz como $(\lambda^n)^{1/n}=\lambda$. Portanto,
 \]
 Essa igualdade vale no instante em que todos aplicam o mesmo fator.
 
-\questao{3.2}{Por que a razão por ciclo tende a um quarto?}
+\questao{3.2}{Razão entre ciclos perto da divisão justa}
 
 Para $x=(1+u,1-u)$, a média aritmética vale 1 e a geométrica vale
 $\sqrt{1-u^2}$. Daí $\mathcal U=-\ln(1-u^2)\approx u^2$ perto da divisão
@@ -297,40 +323,36 @@ $u$ & $\mathcal{U}=-\ln(1-u^2)$ & $u^2$ & $\mathcal{U}/u^2$\\
 \end{table}
 
 \section{Dois fluxos no mesmo gargalo}
-\questao{4.1}{Como identificar as reduções de janela?}
+\questao{4.1}{Reduções de janela nos dois fluxos}
 
-Em três rodadas, dois fluxos Reno compartilharam um gargalo de 10 Mb/s,
-com RTT de propagação de 40 ms e fila de 100 pacotes. O segundo começou
-15 s depois do primeiro, e ambos seguiram por mais 120 s. A
-Figura~\ref{fig:p4} mostra a primeira rodada. As rampas indicam crescimento
-da janela. As quedas marcam a reação do emissor a sinais de congestionamento.
+Para observar como o Reno divide a banda, iniciamos um fluxo e, 15 s
+depois, colocamos um segundo fluxo no mesmo gargalo de 10 Mb/s. Os dois
+transmitiram juntos por mais 120 s, com RTT de propagação de 40 ms e
+fila de 100 pacotes. Fizemos três rodadas nessa primeira série.
+A Figura~\ref{fig:p4} mostra a evolução das janelas na primeira delas.
 
-Na ampliação da Figura~\ref{fig:zoom}, os dois fluxos recuam perto de
-20,4 s. Os sinais aparecem em 20,361 e 20,390 s, separados por cerca de
-30 ms. Aos 28,80 s, a janela do segundo fluxo cai de aproximadamente 58 para
-29 pacotes, enquanto a primeira continua crescendo. Aos 30,77 s ocorre o
-inverso. A janela do primeiro fluxo passa de cerca de 84 para 42 pacotes,
-e a segunda segue em alta.
+Na ampliação (Figura~\ref{fig:zoom}), as duas janelas começam a cair
+quase juntas, em 20,361 e 20,390 s. Já aos 28,80 s, só a do segundo
+fluxo cai, de cerca de 58 para 29 pacotes, enquanto a do primeiro
+continua crescendo. Aos 30,77 s, os papéis se invertem. A janela do
+primeiro fluxo passa de cerca de 84 para 42 pacotes e a do segundo
+segue em alta.
 
 \begin{figure}[!ht]
 \centering
-\begin{minipage}{0.48\textwidth}
-\centering
-\includegraphics[width=\textwidth]{../resultados/p4/p4-cwnd-reno-n2-B100.png}
-\end{minipage}\hfill
-\begin{minipage}{0.48\textwidth}
-\centering
-\includegraphics[width=\textwidth]{../resultados/p4/p4-decomp-reno-n2-B100.png}
-\end{minipage}
-\Description{À esquerda, janelas de congestionamento dos dois fluxos Reno;
-à direita, injustiça, ineficiência e distância de Itakura--Saito ao longo do tempo.}
-\caption{Janelas dos fluxos e decomposição geométrica na Parte 4.}
+\includegraphics[width=.885\linewidth]{../resultados/p4/p4-cwnd-reno-n2-B100.png}
+
+\smallskip
+\includegraphics[width=.885\linewidth]{../resultados/p4/p4-decomp-reno-n2-B100.png}
+\Description{Acima, janelas dos dois fluxos e ocupação da fila.
+Abaixo, injustiça, ineficiência e distância de Itakura--Saito.}
+\caption{Janelas dos fluxos, fila e decomposição geométrica na primeira rodada.}
 \label{fig:p4}
 \end{figure}
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=.93\linewidth]{../resultados/p4/p4-detalhe.png}
+\includegraphics[width=.885\linewidth]{../resultados/p4/p4-detalhe.png}
 \Description{Ampliação da primeira repetição. As curvas mostram as janelas
 dos dois fluxos de 19 a 32 s. Os pontos indicam sinais de redução.}
 \caption{Trecho da primeira rodada. Cada ponto marca um sinal do detector
@@ -342,31 +364,38 @@ na curva do fluxo correspondente.}
 
 O BDP é de $10^7\times0{,}040/12\,000=33{,}33$ pacotes. Com a fila,
 a referência é $c=133{,}33$ pacotes. Antes das perdas, as janelas somaram
-em média 127,47 pacotes nas três rodadas, 4,4\% abaixo da referência.
+em média 127,48 pacotes nos 134 eventos das três rodadas, 4,4\% abaixo da referência.
 
-Alinhamos as séries em uma grade de 10 ms, mantendo a observação mais
-recente de cada fluxo. Com as duas janelas válidas, calculamos as três
-métricas da equação~\eqref{eq:decomp}. Enquanto os fluxos crescem juntos,
-a diferença relativa tende a diminuir. Um corte em apenas um fluxo pode
-aumentar essa diferença. Já a ineficiência cresce quando o total se afasta
-de $c$. Na primeira repetição, o maior resíduo absoluto de
-$\mathcal D_{\mathrm{IS}}-\mathcal U-\mathcal I$ foi
-$2{,}442\times10^{-15}$, compatível com arredondamento. Esse cálculo
-verifica a identidade algébrica. A evolução entre perdas exige outra análise.
+Para comparar os fluxos no mesmo instante, tomamos a leitura mais
+recente de cada janela a cada 10 ms. Nos pontos em que tínhamos as
+duas leituras, calculamos $\mathcal D_{\mathrm{IS}}$, $\mathcal U$ e
+$\mathcal I$ pela equação~\eqref{eq:decomp}. Na primeira rodada, a maior
+diferença absoluta entre $\mathcal D_{\mathrm{IS}}$ e
+$\mathcal U+\mathcal I$ foi de $2{,}442\times10^{-15}$, da ordem do
+erro de arredondamento.
 
-\questao{4.3}{A injustiça muda durante uma perda?}
+A Figura~\ref{fig:p4} ajuda a entender o que cada parcela mede.
+Quando as duas janelas crescem no mesmo ritmo, a diferença entre elas
+pesa cada vez menos na soma e a injustiça tende a cair. A ineficiência
+depende de quanto essa soma se afasta de $c$, independentemente de qual
+fluxo transmite mais.
 
-Em cada fluxo, \texttt{detect\_backoffs} marca mudanças no limiar
-\texttt{ssthresh}, inclusive o primeiro valor definido após um campo vazio.
-Também registra quedas de mais de 20\% na janela entre amostras consecutivas.
-O limiar ajuda a detectar reduções graduais durante a recuperação
-proporcional (PRR)~\cite{prr}. Os sinais indicam reações do TCP e podem
-corresponder a mais de um pacote perdido.
+\questao{4.3}{Injustiça antes e depois das perdas}
 
-Agrupamos os sinais dos dois fluxos nos 50 ms a partir do primeiro sinal
-de cada evento (40 ms de propagação mais 10 ms de amostragem).
-Comparamos a última amostra anterior ao grupo com a primeira disponível
-pelo menos 40 ms após seu último sinal. A Tabela~\ref{tab:p4} mostra a distribuição por rodada.
+Durante a recuperação proporcional (PRR)~\cite{prr}, o Linux pode
+reduzir a janela aos poucos. Se procurássemos apenas quedas bruscas,
+deixaríamos passar parte dos eventos. Por isso, na função
+\texttt{detect\_backoffs}, marcamos as mudanças do limiar
+\texttt{ssthresh}, inclusive quando aparece o primeiro valor depois de
+um campo vazio. Também marcamos quedas de mais de 20\% na janela entre
+duas amostras consecutivas.
+
+A partir do primeiro sinal, reunimos em um evento os sinais dos dois
+fluxos nos 50 ms seguintes. Escolhemos esse intervalo somando os 40 ms
+de propagação aos 10 ms entre amostras. Para comparar a injustiça antes
+e depois de cada evento, usamos a última leitura anterior ao primeiro
+sinal e a primeira disponível pelo menos 40 ms após o último.
+A Tabela~\ref{tab:p4} reúne os resultados das três rodadas.
 
 \begin{table}[!ht]
 \caption{Eventos agrupados e ciclos considerados limpos na Parte 4.}
@@ -384,76 +413,107 @@ Repetição & Um fluxo & Dois fluxos & Soma pré-perda média & Ciclos limpos\\
 \end{tabular}
 \end{table}
 
-Em 123 dos 134 eventos, apenas um fluxo reagiu. A injustiça diminuiu em
-39 desses eventos, aumentou em 82 e ficou estável em dois, dentro do
-piso de medição definido abaixo. Nos 11 eventos com reação de ambos,
-diminuiu em três e aumentou em oito. Nenhum dos 11 preservou a injustiça
-dentro da tolerância. Com esse agrupamento, o número médio de fluxos
-atingidos por evento é $\bar m=145/134=1{,}08$, o que corresponde a uma
-fração de perdas sincronizadas de apenas $\hat s=(\bar m-1)/(n-1)\approx0{,}08$.
-A invariância demonstrada em 3.1 exige que ambos
-reduzam suas janelas na mesma proporção. Agrupar dois sinais próximos
-não garante que as reduções já tenham terminado na leitura posterior.
+Dos 134 eventos, 123 envolveram um único fluxo. Nesses casos, a injustiça
+caiu 39 vezes, aumentou 82 e ficou estável duas vezes, dentro da tolerância
+definida na questão 4.4. Nos outros 11 eventos, os dois fluxos reagiram.
+A injustiça caiu em três e aumentou em oito. Com uma média de
+$\bar m=145/134\approx1{,}08$ fluxos por evento, estimamos a fração de
+eventos sincronizados em $\hat s=(\bar m-1)/(n-1)\approx0{,}08$.
 
-\questao{4.4}{Quanto da injustiça permanece de um ciclo ao seguinte?}
+Mesmo nos 11 eventos em que os dois fluxos reagiram, a injustiça mudou.
+Na demonstração da questão 3.1, as duas janelas caem na mesma proporção.
+Aqui, além de uma janela poder começar a cair antes da outra, a recuperação
+ainda pode estar em curso quando fazemos a segunda leitura.
 
-Para excluir a partida, usamos a primeira redução de cada fluxo como
-indício do fim do \emph{slow start} e começamos após a mais tardia das duas.
-Calculamos $R_m=\mathcal U_{m+1}/\mathcal U_m$ com as janelas imediatamente
-anteriores a eventos consecutivos. Como a janela é inteira, estimamos o
-piso de medição por $(2\bar w)^{-2}$, com $\bar w$ igual à média das duas
-janelas antes do evento. Mantivemos o par apenas quando cada valor de
-$\mathcal U$ excedeu dez vezes seu respectivo piso. Restaram 40, 36 e 24
-pares, sem descartar rodadas.
+\questao{4.4}{Razão de injustiça entre ciclos consecutivos}
 
-Como as razões se multiplicam ao longo dos ciclos, calculamos em cada
-rodada a média de $\ln R_m$. Demos o mesmo peso às três médias e aplicamos
-a exponencial ao resultado. O intervalo de confiança de 95\% usa a
-distribuição $t$ com dois graus de liberdade na escala logarítmica, seguida
-da mesma transformação. As médias geométricas por rodada foram 1,043,
-0,915 e 0,746. O resumo foi 0,893 (IC de 95\% de 0,588 a 1,357).
-Para comparação, a média aritmética das médias por rodada chegou a
-6,526 (IC de 4,037 a 9,015), sensível a razões individuais de até 74,6.
+Começamos a contar os ciclos depois que os dois fluxos reduziram a
+janela pela primeira vez. Usamos essa primeira redução como indicação
+de que cada fluxo havia saído do \emph{slow start}. Para cada par de
+eventos consecutivos, calculamos $R_m=\mathcal U_{m+1}/\mathcal U_m$
+a partir das janelas observadas imediatamente antes de cada evento.
+
+Perto da divisão justa, uma diferença de um pacote pode ter um efeito
+grande sobre a razão. Estimamos o piso de medição por $(2\bar w)^{-2}$,
+em que $\bar w$ é a média das duas janelas antes do evento. Exigimos que
+os dois valores de $\mathcal U$ superassem dez vezes o respectivo piso.
+Com esse critério, aproveitamos 40, 36 e 24 pares nas três rodadas.
+
+Como as razões se multiplicam de um ciclo para o seguinte, usamos a
+média geométrica. Primeiro calculamos a média de $\ln R_m$ em cada
+rodada. Depois tiramos a média desses três resultados e aplicamos a
+exponencial. Para o intervalo de confiança de 95\%, usamos a distribuição
+$t$ com dois graus de liberdade na escala logarítmica e aplicamos a
+exponencial aos dois limites.
+
+As médias geométricas foram 1,043, 0,915 e 0,746. Juntando as três rodadas
+com o mesmo peso, obtivemos 0,893 (IC de 95\% de 0,588 a 1,357).
+Algumas razões individuais chegaram a 74,6, o que ajuda a explicar por
+que a média aritmética das médias por rodada ficou em 6,526
+(IC de 4,037 a 9,015).
 
 \paragraph{Sensibilidade ao agrupamento.}
-Com a fila ocupada, as medianas do RTT suavizado dos fluxos após 20 s
-ficaram entre 131 e 133 ms. Reanalisamos os mesmos arquivos com 160 ms
-para o agrupamento e a espera posterior. A espera altera a comparação
-antes e depois do evento. Na razão por ciclo entram apenas os valores
-anteriores, de modo que a mudança nessa razão decorre do agrupamento.
+Depois dos primeiros 20 s, as medianas do RTT suavizado ficaram entre
+131 e 133 ms, bem acima dos 40 ms de propagação. Para avaliar o efeito
+dessa diferença, repetimos a análise com 160 ms tanto para o agrupamento
+quanto para a espera após o último sinal. Essa espera interfere na
+comparação da questão 4.3. Como a razão por ciclo usa apenas leituras
+anteriores aos eventos, o que muda seu valor é o agrupamento.
 
 \begin{table}[!ht]
-\caption{Sensibilidade à escolha do intervalo nas mesmas três rodadas.
-Os intervalos de confiança usam as repetições como unidades de análise.}
+\caption{Razão geométrica por ciclo e sensibilidade ao agrupamento. As
+séries de 06/12 e 22/12 têm três e cinco rodadas, respectivamente.}
+\label{tab:intervalos}
 \centering
-\begin{tabular}{lrrrr}
+\begin{tabular}{lrrrrr}
 \toprule
-Intervalo & Ambos os fluxos & Pares válidos & Razão & IC de 95\%\\
+Série & Intervalo & Dois fluxos & Pares & Razão & IC de 95\%\\
 \midrule
-50 ms & 11 de 134 & 100 & 0,893 & 0,588 a 1,357\\
-160 ms & 50 de 91 & 64 & 0,577 & 0,184 a 1,814\\
+06/12 & 50 ms & 11 de 134 & 100 & 0,893 & 0,588 a 1,357\\
+      & 160 ms & 50 de 91 & 64 & 0,577 & 0,184 a 1,814\\
+\midrule
+22/12 & 50 ms & 13 de 136 & 87 & 0,705 & 0,535 a 0,928\\
+      & 160 ms & 53 de 93 & 55 & 0,440 & 0,312 a 0,620\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Por exemplo, os sinais em 24,817 e 24,887 s ficam em grupos distintos
-com 50 ms e no mesmo grupo com 160 ms. Um intervalo amplo pode combinar
-perdas independentes. O intervalo de confiança do teste exploratório
-inclui 0,25, mas também inclui 1. Com apenas três repetições e sem isolar
-cortes proporcionais sincronizados perto da divisão justa, os dados não
-permitem decidir se a contração prevista ocorre nessas condições.
+Na Figura~\ref{fig:zoom}, por exemplo, os sinais em 24,817 e 24,887 s
+estão separados por 70 ms. Contamos dois eventos com o intervalo de
+50 ms e apenas um com o de 160 ms. Ao ampliar esse intervalo, podemos
+acabar reunindo perdas independentes. Na primeira série, o intervalo de
+confiança para o agrupamento de 160 ms inclui tanto a razão teórica de
+0,25 quanto o valor 1, que corresponde a uma injustiça constante de um
+ciclo para o seguinte.
+
+\paragraph{Repetições de 22/12.}
+Fizemos mais cinco rodadas na VM da questão 2.4 com os mesmos parâmetros
+de rede. Como o kernel e a virtualização mudaram, analisamos essa série
+separadamente. Com o agrupamento de 50 ms e o mesmo critério de seleção,
+obtivemos 14, 12, 21, 20 e 20 ciclos válidos. Para essas cinco rodadas,
+usamos quatro graus de liberdade nos intervalos de confiança.
+
+Nas duas séries, contar mais sinais como parte de um mesmo evento
+reduziu a razão geométrica (Tabela~\ref{tab:intervalos}). Na segunda,
+os dois intervalos ficaram entre 0,25 e 1. Em média geométrica,
+a injustiça diminuiu mais devagar do que no modelo ideal. A diferença
+mais importante para interpretar esse resultado é que o modelo supõe
+cortes proporcionais e simultâneos perto da divisão justa. Nos nossos
+ciclos, muitas vezes só um dos fluxos reduziu a janela.
 
 \section{Janela e probabilidade de perda}
-\questao{5.1}{Como a janela média varia com a perda?}
+\questao{5.1}{Janela média em função da probabilidade de perda}
 
-Foram executadas três rodadas para cada uma de quatro probabilidades de perda,
-com um fluxo Reno, RTT de 100 ms, gargalo de 50 Mb/s, buffer de 2000 pacotes
-e duração de 200 s por rodada. Usamos \texttt{netem} para aplicar perda aleatória por pacote. O argumento \texttt{-{}-loss} é expresso em
-porcentagem. As probabilidades foram $p=2\times10^{-4}$,
-$10^{-3}$, $5\times10^{-3}$ e $2\times10^{-2}$. A janela média foi calculada
-após descartar os primeiros 20 s. O ajuste log-log foi feito sobre as doze
-médias individuais; as barras do gráfico representam o desvio padrão entre
-as três repetições de cada valor de $p$.
+Voltamos a usar um único fluxo Reno, agora com um enlace de 50 Mb/s,
+RTT de 100 ms e fila de 2000 pacotes. Configuramos o \texttt{netem} para
+descartar cada pacote com probabilidade $p$ e testamos quatro valores
+de $p$ ($2\times10^{-4}$, $10^{-3}$, $5\times10^{-3}$ e $2\times10^{-2}$).
+A opção \texttt{-{}-loss} recebe esses valores em porcentagem.
+
+Para cada probabilidade, fizemos três rodadas de 200 s e calculamos
+a janela média dos últimos 180 s de cada uma. Usamos as 12 médias no
+ajuste da reta em escala log-log. As barras da Figura~\ref{fig:p5}
+mostram o desvio padrão entre as três repetições de cada ponto.
 
 \begin{table}[!ht]
 \caption{Janela média, eventos detectados e timeouts na Parte 5. Valores após
@@ -462,7 +522,7 @@ o símbolo $\pm$ são desvios padrão entre repetições.}
 \centering
 \begin{tabular}{lrrr}
 \toprule
-$p$ & Janela média (pacotes) & Backoffs por rodada & Timeouts totais\\
+$p$ & Janela média (pacotes) & Sinais por rodada & Timeouts totais\\
 \midrule
 $2\times10^{-4}$ & $93,529\pm8,454$ & $41,0\pm6,2$ & 0\\
 $10^{-3}$ & $39,778\pm2,257$ & $127,3\pm10,2$ & 0\\
@@ -474,112 +534,171 @@ $2\times10^{-2}$ & $8,321\pm0,340$ & $442,7\pm5,5$ & 67\\
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=0.78\textwidth]{../resultados/p5/p5-scaling.png}
+\includegraphics[width=0.92\textwidth]{../resultados/p5/p5-scaling.png}
 \Description{Gráfico log-log da janela média em função da probabilidade de perda,
 com desvios padrão, ajuste experimental e curva teórica de Mathis.}
 \caption{Lei de escala janela--perda para TCP Reno.}
 \label{fig:p5}
 \end{figure}
 
-A inclinação estimada foi $\hat m=-0{,}52437$ (IC de 95\%:
-$-0{,}55032$ a $-0{,}49843$), resultando em
-$\hat{\alpha}=-1/\hat m=1{,}9070$ (IC de 95\%: 1,8171 a 2,0063). O valor previsto para
-Reno, $\alpha=2$, está dentro do intervalo. As médias também são próximas às
-estimativas de Mathis, $\bar{w}\approx1{,}22/\sqrt{p}$: aproximadamente 86,3,
-38,6, 17,3 e 8,6 pacotes para os quatro pontos.
+Ajustando a reta às 12 médias, obtivemos uma inclinação de
+$\hat m=-0{,}52437$, com IC de 95\% de $-0{,}55032$ a $-0{,}49843$.
+Daí calculamos $\hat{\alpha}=-1/\hat m=1{,}9070$. O intervalo de
+confiança de 95\% para o expoente vai de 1,8171 a 2,0063 e inclui o
+valor 2 previsto para o Reno. Na ordem da Tabela~\ref{tab:p5}, a lei de
+Mathis ($\bar{w}\approx1{,}22/\sqrt{p}$) prevê janelas de 86,3, 38,6,
+17,3 e 8,6 pacotes, próximas das médias que medimos.
 
-\questao{5.2}{Quantos eventos observamos e com que precisão?}
+\questao{5.2}{Contagem de eventos e precisão da estimativa}
 
-Após os 20 s iniciais, o detector registrou 123, 382, 822 e 1328 reduções
-nas três rodadas somadas por ponto, em ordem crescente de perda.
-Essas contagens tendem a superestimar o número de perdas: além das
-mudanças de \texttt{ssthresh}, o detector conta quedas bruscas da janela
-e também os casos em que o \texttt{ssthresh} sobe, que parecem ser o
-kernel desfazendo uma redução considerada espúria. Com
-$p=2\times10^{-4}$ e cerca de 930 pacotes por segundo, esperaríamos
-aproximadamente 34 perdas em 180 s por rodada, contra 41 reduções
-detectadas.
-No primeiro ponto, a janela média variou de 84,88 a 101,78 pacotes
-entre rodadas. No último, variou de 7,94 a 8,58. Aumentar a duração
-permite observar mais ciclos, sobretudo quando as perdas são raras.
-Com 2\% de perda, houve 67 sinais classificados como \emph{timeout}
-(janela de até dois pacotes após a redução). Nesse caso a recuperação
-pode diferir do corte pela metade que o modelo supõe.
+Para contar as perdas, comparamos os descartes registrados pelo
+\texttt{netem} com as retransmissões do iperf3 e os sinais que detectamos
+no TCP (Tabela~\ref{tab:contagem}). O \texttt{netem} fornece o total
+de descartes ao fim da rodada. Com o iperf3, conseguimos separar as
+retransmissões do início da conexão das que ocorreram no trecho usado
+no ajuste.
 
-A 100 ms por RTT de propagação, $2\times10^5$ RTTs equivalem a
-20\,000 s, ou 5,56 horas por ponto. Cada rodada de 200 s cobre cerca
-de 2000 desses RTTs, dos quais 1800 entram na média. As doze rodadas
-somaram 40 minutos. O intervalo de confiança de $\hat\alpha$ descreve
-a incerteza do ajuste às doze médias. As barras da Figura~\ref{fig:p5}
-mostram a dispersão entre as três repetições de cada ponto.
+\begin{table}[!ht]
+\centering
+\caption{Somas das três rodadas por probabilidade. As retransmissões
+foram separadas pelos 20 primeiros intervalos do iperf3. A última coluna
+conta os sinais do detector a partir de 20 s.}
+\label{tab:contagem}
+\begin{tabular}{lrrrr}
+\toprule
+ & Descartes & \multicolumn{2}{c}{Retransmissões} & Sinais\\
+$p$ & rodada inteira & início & após 20 s & após 20 s\\
+\midrule
+$2\times10^{-4}$ & 3354 & 3257 & 96 & 123\\
+$10^{-3}$         & 253 & 34 & 219 & 382\\
+$5\times10^{-3}$  & 547 & 76 & 471 & 822\\
+$2\times10^{-2}$  & 1008 & 118 & 887 & 1328\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Registramos o maior número de descartes no teste com a menor
+probabilidade de perda. Ao conferir as três rodadas separadamente,
+encontramos 35, 647 e 2672 descartes. Na segunda e na terceira, a janela
+chegou a 3004 e 4769 pacotes durante a partida, acima dos cerca de 2417
+pacotes que caberiam na fila e no caminho. É provável que a fila tenha
+enchido nesse trecho. O contador do \texttt{netem} soma os descartes por
+fila cheia e por perda aleatória, o que impede saber quantos vieram de
+cada causa.
+
+A maior parte das retransmissões desse teste se concentrou nos primeiros
+20 s. Depois disso, para $p=2\times10^{-4}$, contamos em média 32
+retransmissões e 41 sinais do detector por rodada. Como referência, uma
+janela média de 93,5 pacotes e um RTT de 0,1 s dariam cerca de 935
+pacotes por segundo sem espera na fila. Em 180 s, esperaríamos
+$935\times180\times p\approx34$ perdas aleatórias.
+
+Ao examinar os 123 sinais desse ponto, vimos que em 37 deles o
+\texttt{ssthresh} havia subido. Como o detector registra mudanças nos
+dois sentidos e também quedas bruscas de \texttt{cwnd}, contar cada
+sinal como uma perda pode superestimar o total.
+
+A duração da coleta pesa mais quando as perdas são raras. No primeiro
+ponto, a janela média variou de 84,88 a 101,78 pacotes entre rodadas.
+Com 2\% de perda, variou de 7,94 a 8,58. Nesse último caso, classificamos
+67 sinais como \emph{timeout} porque a janela caiu para dois pacotes ou
+menos. Nessas recuperações, o Reno pode se afastar do corte pela metade
+que usamos no modelo.
+
+Cada rodada cobriu cerca de 2000 RTTs de 100 ms, dos quais aproveitamos
+1800. Para chegar aos $2\times10^5$ RTTs da simulação, precisaríamos
+de 20\,000 s, ou 5,56 horas por ponto. Ao todo, dedicamos 40 minutos
+de tráfego às 12 rodadas. Com mais tempo de coleta, poderíamos observar
+mais ciclos nos pontos de menor perda e estimar a janela média com maior
+precisão.
 
 \section{Reprodução dos resultados}
-Os comandos do README do repositório~\cite{repo} regeneram os gráficos
-com Python, NumPy, pandas e Matplotlib. Para a Parte 2, use os dados em
-\path{resultados/p2/repeticao-20261206/}. Os dados do
-teste de 60 s estão em \path{resultados/p2/complemento-20261219/}.
-Para repeti-lo, use o comando da Parte 2 com \texttt{-{}-duration 60},
-variando \texttt{-{}-buffer} entre 1, 2, 3 e 20 e salvando cada rodada
-em uma pasta própria. Na Parte 4, acrescente
-\texttt{-{}-detail detalhe.png} ao comando de \texttt{analisa\_p4.py}
-para gerar a ampliação. Para o teste exploratório, execute o mesmo
-comando com \texttt{-{}-group-ms 160 -{}-after-ms 160}. A Parte 5 usa
-as 12 rodadas de \path{resultados/p5/}. Incluímos todas as rodadas
-das Partes 4 e 5.
+Para refazer os cálculos e os seis gráficos com os dados que coletamos,
+execute \texttt{./plot\_all.sh} na raiz do repositório~\cite{repo}.
+Na pasta \path{graficos/}, o script salva as figuras, as medidas da
+Parte 2 em \path{p2.csv} e os dados de vazão e CPU em \path{rodadas.csv}.
+Os gráficos da Parte 2 mostram as rodadas de 06/12 e os da Parte 4,
+a primeira rodada da série original. Incluímos todas as rodadas das
+Partes 4 e 5 nos cálculos de cada série.
 
-Na Parte 4, dividimos a soma dos bytes recebidos pelos dois fluxos,
-em bits, pela duração total de 135 s. As vazões agregadas ficaram entre
-9,52 e 9,54 Mb/s para um enlace de 10 Mb/s. Na Parte 5, as perdas
-aleatórias limitaram o crescimento da janela, com vazões de 0,87 a
-12,59 Mb/s no enlace de 50 Mb/s. Nas 15 rodadas, a carga média do último
-minuto variou de 0,62 a 1,78 para quatro CPUs virtuais. Esse indicador
-não permite excluir picos breves de uso da CPU.
+Para repetir os experimentos em uma VM Ubuntu com Mininet, execute
+\texttt{sudo ./run\_p2.sh}, \texttt{sudo ./run\_p4.sh} e
+\texttt{sudo ./run\_p5.sh}, um de cada vez. Em seguida, use
+\texttt{./plot\_all.sh execucoes novos-graficos} para analisar a nova
+coleta. No README, detalhamos os parâmetros e a instalação das dependências.
+
+\paragraph{Vazão e uso da CPU.}
+Na Parte 4, dividimos o total de bits recebidos dos dois fluxos pelos
+135 s de cada rodada. No enlace de 10 Mb/s, medimos entre 9,52 e
+9,54 Mb/s na série original e entre 9,577 e 9,585 Mb/s na complementar.
+Na Parte 5, as perdas limitaram o crescimento da janela e a vazão variou
+de 0,87 a 12,59 Mb/s no enlace de 50 Mb/s.
+
+Nas 15 rodadas originais das Partes 4 e 5, registramos apenas a carga
+média do último minuto, que variou de 0,62 a 1,78 para quatro CPUs
+virtuais. Essa média pode esconder picos breves de uso da CPU.
+Nas medições complementares, acompanhamos a CPU a cada segundo com
+o \texttt{vmstat}. A ociosidade ficou em pelo menos 75\% na Parte 2
+e 70\% na Parte 4.
 
 \section{Conclusão}
 
-No enlace de 1,5 Mb/s, ampliar a fila de 20 para 100 pacotes custou cerca
-de 460 ms a mais por ida e volta na repetição analisada, com vazão
-praticamente constante. No teste complementar, três pacotes bastaram para
-atingir vazão próxima à de uma fila de 20, com cerca de um quarto do RTT.
-Para dois fluxos, a decomposição separou o
-desequilíbrio da divisão e o desvio da soma das janelas. A razão de injustiça
-por ciclo dependeu de como identificamos uma perda comum. Para testar
-a previsão de 0,25 com mais precisão, seria necessário relacionar os
-descartes no gargalo aos cortes de cada fluxo. Já o ajuste da janela
-média em função da perda produziu $\hat\alpha=1{,}907$, compatível com
-a previsão de Reno nas condições testadas.
+Na rede que montamos, aumentar a fila de 20 para 100 pacotes acrescentou
+460 ms ao RTT médio de 06/12, com ganho de apenas 0,001 Mb/s na vazão.
+Ao reduzir a fila para três pacotes no teste complementar, mantivemos
+praticamente a vazão da referência de 20 pacotes e reduzimos o RTT médio
+de 130,1 para 33,1 ms.
 
-\clearpage
+Com dois fluxos, a forma de identificar um evento de perda mudou a
+estimativa de quanto a injustiça diminuía de um ciclo para o seguinte.
+Para comparar diretamente essa queda com a previsão de 0,25, precisaríamos
+relacionar cada descarte no gargalo à reação dos dois emissores e isolar
+os cortes sincronizados. Já no experimento com perda aleatória, estimamos
+$\hat\alpha=1{,}907$. O intervalo de confiança inclui o expoente 2 previsto
+para o Reno.
+
 \section{Contribuições dos autores}
 
-Preencher esta seção com as contribuições de cada integrante antes da entrega:
-\begin{itemize}
-\item Leonardo Lucena Xavier: [descrever contribuição].
-\item Francisco Augusto Campos Silva: [descrever contribuição].
-\item Rayssa G Gomes Alves: [descrever contribuição].
-\item Davi dos Santos Mattos: [descrever contribuição].
-\item Christian Oliveira: [descrever contribuição].
-\end{itemize}
+\textbf{Davi dos Santos Mattos} montou a VM, configurou o ambiente e
+executou as rodadas originais das Partes 2, 4 e 5. Além de implementar
+a função \texttt{detect\_backoffs} e os scripts \texttt{analisa\_p4.py}
+e \texttt{analisa\_p5.py}, preparou o README e as licenças, escreveu
+a primeira versão do relatório e acompanhou o andamento do trabalho.
+
+\medskip
+\noindent\textbf{Christian Oliveira e Francisco Augusto Campos Silva}
+investigaram o pico de 266 ms e testaram filas de 1, 2, 3 e 20 pacotes
+em outra VM, com monitoramento de CPU. Na Parte 4, realizaram as cinco
+rodadas complementares e adaptaram o \texttt{analisa\_p4.py} para
+ampliar o gráfico e variar os intervalos de agrupamento e de espera.
+Na revisão final, organizaram o relatório por questão, conferiram os
+dados da fila e das retransmissões e prepararam os scripts de reprodução
+e os arquivos de entrega.
+
+\medskip
+\noindent\textbf{Rayssa G Gomes Alves e Leonardo Lucena Xavier}
+conferiram os novos resultados com os dados brutos durante a revisão
+do \emph{pull request}. Na Parte 2, reuniram as duas rodadas em uma
+tabela e analisaram o efeito dos pings na fila e o pico de 1880 ms.
+Também estimaram a sincronização das perdas, discutiram os limites
+do detector, atualizaram os comandos do README e prepararam os slides
+da apresentação.
 
 \section{Declaração de uso de inteligência artificial}
 
-Um assistente de inteligência artificial integrado ao Copilot no VS Code foi
-usado como apoio à organização das tarefas, à conferência de cálculos, à
-implementação e análise de código, à preparação de comandos e à redação de
-documentação. As saídas numéricas apresentadas foram obtidas dos scripts e dos
-dados experimentais registrados. Os integrantes devem revisar os cálculos, o
-código, os resultados e o texto, e adequar esta declaração às regras da
-disciplina. O relato detalhado do processo está em
-\texttt{resultados/RELATO\_PROCESSO\_E\_USO\_DE\_IA.md}.
+Usamos o Copilot no VS Code e o Codex na organização do trabalho, na
+conferência dos cálculos, na implementação e nos testes dos scripts e
+na redação e revisão do relatório. Com o Codex, também executamos os
+experimentos complementares no Mininet e geramos os gráficos a partir
+dos dados coletados. Detalhamos esse uso por etapa em
+\path{resultados/RELATO_PROCESSO_E_USO_DE_IA.md}.
 
 \begin{credits}
 \subsubsection{\ackname}
-Os autores agradecem aos docentes e à equipe da disciplina pelo enunciado e
-pelas orientações experimentais.
+Agradecemos aos professores e à equipe da disciplina pelas orientações durante os experimentos.
 
 \subsubsection{\discintname}
-Os autores declaram não haver conflitos de interesse relevantes para este
-trabalho.
+Não temos conflitos de interesse a declarar.
 \end{credits}
 
 \begin{thebibliography}{8}
