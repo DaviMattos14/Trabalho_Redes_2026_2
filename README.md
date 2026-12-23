@@ -1,6 +1,6 @@
 # Trabalho de Redes 2026/2 · Grupo C · IC/UFRJ
 
-O grupo estudou o atraso causado pela fila do gargalo, a divisão de banda entre
+Estudamos o atraso causado pela fila do gargalo, a divisão de banda entre
 dois fluxos TCP Reno e a relação entre perda aleatória e janela de congestionamento.
 O [repositório](https://github.com/DaviMattos14/Trabalho_Redes_2026_2) reúne o
 [enunciado](trabalho-redes-ig/enunciado/enunciado.pdf), o
@@ -62,18 +62,17 @@ sudo ./run_p5.sh
 | 5 | Três rodadas de 200 s por probabilidade. A opção `--loss` recebe 0,02%, 0,1%, 0,5% e 2% | 40 min |
 
 A montagem e a limpeza da rede acrescentam alguns segundos por rodada.
-Para usar três repetições na Parte 4 como na primeira série do grupo, rode
+Para repetir a configuração das nossas três primeiras rodadas da Parte 4, rode
 `sudo REPS=3 ./run_p4.sh`. O arquivo `ig_starter/run_p4.sh` é o exemplo
 original da disciplina. O script da raiz usa a configuração do relatório.
 
 Cada script cria sua pasta em `execucoes/` e recusa uma pasta de parte já
 existente para preservar as coletas. Para outra série, passe um novo diretório
 como primeiro argumento aos três scripts e ao `plot_all.sh`.
-A cada rodada, `valida_rodada.py` confere se o iperf3 recebeu dados e se houve
-amostras de janela. Também mostra a vazão útil e a menor porcentagem de CPU
-ociosa por segundo. A leitura inicial do `vmstat` resume o período desde o
-boot e fica fora dessa conta. Nas rodadas antigas sem `cpu.txt`, o CSV deixa a
-ociosidade em branco e preserva a carga do último minuto.
+O script `valida_rodada.py` confere se o iperf3 recebeu dados e se o monitor
+registrou a janela TCP. Em `graficos/rodadas.csv`, reunimos a vazão útil e a
+menor ociosidade da CPU por rodada. Nas coletas antigas, em que registramos
+apenas a carga do último minuto, a coluna de ociosidade fica em branco.
 
 ## Conferir as análises separadamente
 
@@ -94,14 +93,14 @@ for q in 20 100; do
 done
 ```
 
-A primeira rodada está diretamente em `resultados/p2/q20` e `resultados/p2/q100`.
-Para a questão 2.3, o programa conta as amostras de fila cheia após 20 s,
-identifica o total de bytes mais frequente e busca a janela mais próxima em
-até 10 ms. Para a questão 2.4, usa a coleta de 19/12 e as duas séries de 22/12.
-Cada rodada válida tem o mesmo peso na média. Houve um recuo de 2,48 s no relógio
-durante a coleta de `complemento-20261222/rep1/q3`. O programa conserva a linha
-da tentativa no inventário `rodadas.csv` e usa `complemento-20261222/substituicao/q3`
-na análise do buffer mínimo.
+Guardamos os dados de 05/12 em `resultados/p2/q20` e `resultados/p2/q100`.
+Na questão 2.3, comparamos o volume em bytes mais frequente na fila cheia
+com a janela TCP registrada no mesmo instante ou até 10 ms antes ou depois.
+
+Na questão 2.4, usamos uma rodada de 19/12 e duas de 22/12 por tamanho de
+fila. Repetimos um teste de três pacotes porque o relógio da VM recuou 2,48 s.
+A tentativa original continua em `complemento-20261222/rep1/q3` e aparece
+em `rodadas.csv`. Para a média, usamos `complemento-20261222/substituicao/q3`.
 
 ### Parte 4
 
@@ -114,7 +113,7 @@ python3 "$codigo/analisa_p4.py" "$p4"/rep* --group-ms 160 --after-ms 160
 
 O primeiro ajuste agrupa os sinais em 50 ms e espera mais 40 ms após o último
 sinal de cada evento. O segundo usa 160 ms para os dois parâmetros.
-As cinco repetições de `resultados/p4/complemento-20261222/` foram feitas em
+Fizemos as cinco repetições de `resultados/p4/complemento-20261222/` em
 outra VM. Para obter os intervalos dessa série, execute os dois comandos a seguir.
 
 ```bash
@@ -128,7 +127,7 @@ python3 "$codigo/analisa_p4.py" resultados/p4/complemento-20261222/rep* --group-
 python3 "$codigo/analisa_p5.py" resultados/p5 -o graficos/p5-scaling.png
 ```
 
-O ajuste usa as médias após 20 s. O script também mostra os descartes acumulados
+Ajustamos a reta às médias de janela dos últimos 180 s de cada rodada. O script também mostra os descartes acumulados
 na fila filha do `netem`, as retransmissões do iperf3 no início e no restante da
 rodada e os sinais do detector após 20 s. A contagem de descartes cobre a rodada
 inteira. Os metadados preservam apenas o contador final.

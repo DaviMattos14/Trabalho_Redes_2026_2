@@ -22,7 +22,7 @@ sudo modprobe tcp_scalable           # para a Parte 5
 | `plot_cwnd.py` | gráfico da cwnd por fluxo, mais a fila (`--qmon`) e o RTT do ping (`--ping`) quando houver |
 | `analisa_p4.py` | gráfico da decomposição e resumo de eventos/razões da Parte 4 a partir de três a cinco repetições |
 | `analisa_p5.py` | gráfico log-log da janela média por perda, ajuste de α, IC 95% e contagem de eventos |
-| `run_p4.sh` | exemplo original de varredura. Para o experimento do grupo execute o script da raiz |
+| `run_p4.sh` | exemplo original de varredura. Para repetir nosso experimento, execute o script da raiz |
 | `simula_aimd.py` | verificação numérica da teoria (Seção 3 do enunciado): identidade pitagórica, contração por β², expoentes binomiais, interpolação por sincronização parcial; `--skip-interpolation` pula a parte mais lenta |
 | `simula_cubic.py` | expoente 4/3 do CUBIC sob perda periódica |
 
